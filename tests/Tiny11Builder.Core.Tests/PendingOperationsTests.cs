@@ -138,10 +138,12 @@ public sealed class PendingOperationsTests
     public void Overall_progress_stays_monotonic_through_the_reordered_stages()
     {
         var cleanup = BuildProgressText.Range("Component cleanup");
+        var packages = BuildProgressText.Range("Remove packages");
         var netFx3 = BuildProgressText.Range(".NET 3.5");
         var settings = BuildProgressText.Range("Windows settings");
         Assert.Equal(BuildProgressText.Range("Optional features").End, cleanup.Start);
-        Assert.Equal(cleanup.End, netFx3.Start);
+        Assert.Equal(cleanup.End, packages.Start);
+        Assert.Equal(packages.End, netFx3.Start);
         Assert.Equal(netFx3.End, settings.Start);
         Assert.Equal(settings.End, BuildProgressText.Range("Advanced payloads").Start);
     }

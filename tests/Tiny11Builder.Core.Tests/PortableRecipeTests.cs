@@ -99,7 +99,7 @@ public sealed class PortableRecipeTests
     public void Extreme_groups_are_not_added_to_either_existing_preset()
     {
         Assert.Equal(42, CleanupCatalog.ForMode(BuildMode.Tiny11).Length);
-        Assert.Equal(41, CleanupCatalog.ForMode(BuildMode.Tiny11Core).Length);
+        Assert.Equal(40, CleanupCatalog.ForMode(BuildMode.Tiny11Core).Length);
         Assert.All(CleanupCatalog.Options.Where(option => option.CustomOnly), option =>
         {
             Assert.DoesNotContain(option.Id, CleanupCatalog.ForMode(BuildMode.Tiny11));

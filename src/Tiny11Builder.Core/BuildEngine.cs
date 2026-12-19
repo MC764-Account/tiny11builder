@@ -320,7 +320,7 @@ public sealed partial class BuildEngine
                         () => ApplyDismActionAsync(dism, mount, action, token)).ConfigureAwait(false);
                 }
             }
-            Stage("Remove apps", "Removing selected provisioned apps and component packages by exact identity.");
+            Stage("Remove apps", "Removing selected provisioned apps by exact identity.");
             var appOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.App && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 ?
                 DismClient.ParseApps(await dism.RunAsync(token, $"/Image:{mount}", "/Get-ProvisionedAppxPackages").ConfigureAwait(false)) : [];
@@ -350,40 +350,6 @@ public sealed partial class BuildEngine
                         session.Warn($"{app.DisplayName} ({app.PackageName}) is protected by Windows (DISM {error.ExitCode}); it stays registered in the image.");
                     }
                 }, () => leftInPlace ? "Protected by Windows: left registered in the image" : null).ConfigureAwait(false);
-            }
-            var packageOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Package && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            IReadOnlyList<ImageInventoryItem> componentPackages = packageOptions.Length > 0 ?
-                ImageInventory.ParseIdentityStates(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Packages").ConfigureAwait(false),
-                    "Package Identity", ImageItemKind.Package) : [];
-            foreach (var option in packageOptions)
-            {
-                var matches = componentPackages.Where(item => option.Targets.Any(target =>
-                        item.Identity.StartsWith(target, StringComparison.OrdinalIgnoreCase)))
-                    .DistinctBy(item => item.Identity, StringComparer.OrdinalIgnoreCase).ToArray();
-                if (matches.Length == 0)
-                {
-                    tracking.Skip("missing-package:" + option.Id, "Remove apps", option.Title, "Package not present in this image");
-                    continue;
-                }
-                foreach (var package in matches)
-                {
-                    var packageId = "package:" + package.Identity;
-                    var packageTitle = $"Remove package {package.Identity}";
-                    var packageLeft = false;
-                    await tracking.RunAsync(packageId, "Remove apps", packageTitle, async () =>
-                    {
-                        try
-                        {
-                            await dism.RunAsync(token, $"/Image:{mount}", "/Remove-Package", $"/PackageName:{package.Identity}", "/NoRestart").ConfigureAwait(false);
-                        }
-                        catch (DismCommandException error) when (IsProtectedPackageExitCode(error.ExitCode) || error.ExitCode is 50 or NotPresentPackageExitCode)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            packageLeft = true;
-                            session.Warn($"Windows refused to remove {package.Identity} (DISM {error.ExitCode}); it stays in the image.");
-                        }
-                    }, () => packageLeft ? "Refused by Windows: left in the image" : null).ConfigureAwait(false);
-                }
             }
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
@@ -458,6 +424,45 @@ public sealed partial class BuildEngine
                 Stage("Component cleanup", recipe.Flavor == BuildFlavor.Core ?
                     "Cleaning and resetting the component base before Core payload pruning." : "Cleaning superseded components without ResetBase.");
                 await CleanComponentsAsync(session, token).ConfigureAwait(false);
+            }
+            var packageOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Package && recipe.SelectedOptions.Contains(o.Id)).ToArray();
+            if (packageOptions.Length > 0)
+            {
+                // After component cleanup on purpose: a package that only uninstalls on first boot cannot defer the cleanup.
+                Stage("Remove packages", "Removing selected component packages after the component store was cleaned.");
+                IReadOnlyList<ImageInventoryItem> componentPackages = ImageInventory.ParseIdentityStates(
+                    await dism.RunAsync(token, $"/Image:{mount}", "/Get-Packages").ConfigureAwait(false),
+                    "Package Identity", ImageItemKind.Package);
+                foreach (var option in packageOptions)
+                {
+                    var matches = componentPackages.Where(item => option.Targets.Any(target =>
+                            item.Identity.StartsWith(target, StringComparison.OrdinalIgnoreCase)))
+                        .DistinctBy(item => item.Identity, StringComparer.OrdinalIgnoreCase).ToArray();
+                    if (matches.Length == 0)
+                    {
+                        tracking.Skip("missing-package:" + option.Id, "Remove packages", option.Title, "Package not present in this image");
+                        continue;
+                    }
+                    foreach (var package in matches)
+                    {
+                        var packageId = "package:" + package.Identity;
+                        var packageTitle = $"Remove package {package.Identity}";
+                        var packageLeft = false;
+                        await tracking.RunAsync(packageId, "Remove packages", packageTitle, async () =>
+                        {
+                            try
+                            {
+                                await dism.RunAsync(token, $"/Image:{mount}", "/Remove-Package", $"/PackageName:{package.Identity}", "/NoRestart").ConfigureAwait(false);
+                            }
+                            catch (DismCommandException error) when (IsProtectedPackageExitCode(error.ExitCode) || error.ExitCode is 50 or NotPresentPackageExitCode)
+                            {
+                                token.ThrowIfCancellationRequested();
+                                packageLeft = true;
+                                session.Warn($"Windows refused to remove {package.Identity} (DISM {error.ExitCode}); it stays in the image.");
+                            }
+                        }, () => packageLeft ? "Refused by Windows: left in the image" : null).ConfigureAwait(false);
+                    }
+                }
             }
             if (recipe.EnableNetFx3)
             {

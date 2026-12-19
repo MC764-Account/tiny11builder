@@ -75,6 +75,6 @@ public sealed class ProtectedAppRemovalTests
         var result = await engine.BuildAsync(recipe, null, CancellationToken.None);
 
         Assert.Contains(result.Warnings, warning => warning.Contains("Windows-Defender-Client-Package") && warning.Contains("50"));
-        Assert.Equal("Completed", JobScenarios.StageStates(result.WorkDirectory)["Remove apps"]);
+        Assert.Equal("Completed", JobScenarios.StageStates(result.WorkDirectory)["Remove packages"]);
     }
 }

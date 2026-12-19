@@ -4,6 +4,10 @@ public static class CleanupCatalog
 {
     public static IReadOnlyList<CleanupOption> Options { get; } =
     [
+        // First in the list and never preselected: the original Core script removes the Defender client package, and
+        // this group does the same on request. Neither preset selects it.
+        new("defender", "Defender and Windows Security", "Remove the Defender client package the way the original Core script does, stop its services and real-time protection, delete the Windows Security app files, and hide its notifications and Settings page. Updates may restore protection.", "Security", OptionKind.Package, false, false, ["Windows-Defender-Client-Package~31bf3856ad364e35"]),
+
         App("copilot-app", "Copilot apps", "Remove preinstalled Copilot apps. Keep shared runtimes and shell components.", true, true,
             "Microsoft.Copilot", "Microsoft.Windows.Copilot", "Microsoft.549981C3F5F10"),
         App("outlook", "New Outlook and Mail", "Remove Outlook and the retired Mail / Calendar apps.", true, true,
@@ -67,8 +71,6 @@ public static class CleanupCatalog
         Policy("reserved-storage", "Disable reserved storage", "Stop reserving disk space for updates. This can leave less space available during servicing.", false, false),
         Policy("device-encryption", "Disable automatic device encryption", "Prevent automatic BitLocker device encryption; do not use if you require encryption by default.", false, false),
         // A standalone group: the Tiny11 and Tiny11 Core presets keep their current Defender behaviour.
-        // The original Core script removes the Defender client package and stops its services; the regular script keeps it.
-        new("defender", "Defender and Windows Security", "Remove the Defender client package the way the original Core script does, stop its services and real-time protection, delete the Windows Security app files, and hide its notifications and Settings page. Updates may restore protection.", "Security", OptionKind.Package, false, true, ["Windows-Defender-Client-Package~31bf3856ad364e35"]),
         Policy("clean-taskbar", "Clean taskbar", "Hide the taskbar search box and the Task View button for every user, including new profiles.", true, true),
         Policy("recent-recommendations", "Recent items and suggestions off", "Clear the File Explorer privacy switches and the recent apps, files and tips switches, hide the navigation pane's Home and Gallery entries, hide the Settings home page, and open File Explorer at This PC.", true, true),
         Policy("privacy-lockdown", "Privacy lockdown", "Send no diagnostic data and turn off error reporting, activity history, advertising ID, input personalization, app-launch tracking, speech-model downloads, website access to the language list, device search history, cloud search and Settings suggestions. Location, camera and other app permissions stay unchanged. Every value is one these pages still honor in 24H2 and later.", true, true),

@@ -22,19 +22,16 @@ public sealed class HardeningGroupTests
 
     [Theory]
     [InlineData(BuildMode.Tiny11)]
+    [InlineData(BuildMode.Tiny11Core)]
     [InlineData(BuildMode.Custom)]
-    public void Defender_stays_out_of_the_Tiny11_preset_like_the_original_script(BuildMode mode) =>
-        Assert.DoesNotContain("defender", CleanupCatalog.ForMode(mode));
-
-    // tiny11Coremaker.ps1 removes Windows-Defender-Client-Package and stops its services, so Core removes Defender by default.
-    [Fact]
-    public void Defender_is_part_of_the_Core_preset_and_removes_the_client_package()
+    public void Defender_is_first_in_the_list_and_never_preselected(BuildMode mode)
     {
-        var defender = CleanupCatalog.Options.Single(option => option.Id == "defender");
+        var defender = CleanupCatalog.Options[0];
+        Assert.Equal("defender", defender.Id);
         Assert.Equal("Security", defender.Category);
         Assert.Equal(OptionKind.Package, defender.Kind);
         Assert.Equal(["Windows-Defender-Client-Package~31bf3856ad364e35"], defender.Targets);
-        Assert.Contains("defender", CleanupCatalog.ForMode(BuildMode.Tiny11Core));
+        Assert.DoesNotContain("defender", CleanupCatalog.ForMode(mode));
     }
 
     [Fact]

@@ -47,9 +47,9 @@ walkthrough, see the [usage guide](docs/usage.md).
   Additional languages can use [translation files](docs/translation.md).
 - **Harden by policy.** Clean taskbar, recent items and suggestions off,
   privacy lockdown and policy-based update groups ship in both presets.
-  Defender and Windows Security is separate: Core removes it by default, with
-  the same `/Remove-Package` call `tiny11Coremaker.ps1` uses; Tiny11 keeps
-  Defender and lists the group in Custom.
+  Defender and Windows Security sits first in the component list, is never
+  preselected, and removes the Defender client package the way
+  `tiny11Coremaker.ps1` does.
 - **Go further with Custom.** Fine-tune individual removals — including
   Defender and Windows Security — and create a smaller installer from your own
   Windows image.
