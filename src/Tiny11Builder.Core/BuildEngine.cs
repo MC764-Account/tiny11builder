@@ -7,6 +7,9 @@ namespace Tiny11Builder.Core;
 
 public sealed partial class BuildEngine
 {
+    /// <summary>0x80073CFA (15610): the package ships as part of Windows, so DISM refuses to uninstall it.</summary>
+    internal const int ProtectedPackageExitCode = unchecked((int)0x80073CFA);
+
     private readonly IProcessRunner runner;
     private readonly IMediaSourceFactory mediaFactory;
     private readonly IOfflineRegistry registry;
@@ -323,8 +326,31 @@ public sealed partial class BuildEngine
                 if (matching.Length == 0) tracking.Skip("missing-app:" + option.Id, "Remove apps", option.Title, "Not present in this image");
             }
             foreach (var app in appsToRemove)
-                await tracking.RunAsync("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})",
-                    () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}")).ConfigureAwait(false);
+            {
+                var id = "app:" + app.PackageName;
+                var title = $"Remove {app.DisplayName} ({app.PackageName})";
+                // Windows Security is a system app on 24H2 and later: DISM answers 0x80073CFA, and the file stage removes its payload.
+                if (appOptions.Any(option => option.Id == "defender") &&
+                    app.PackageName.StartsWith("Microsoft.SecHealthUI_", StringComparison.OrdinalIgnoreCase))
+                {
+                    tracking.Skip(id, "Remove apps", title, "Windows system app; the payload is removed with the SystemApps files instead of DISM");
+                    continue;
+                }
+                var leftInPlace = false;
+                await tracking.RunAsync(id, "Remove apps", title, async () =>
+                {
+                    try
+                    {
+                        await dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}").ConfigureAwait(false);
+                    }
+                    catch (DismCommandException error) when (error.ExitCode == ProtectedPackageExitCode)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        leftInPlace = true;
+                        session.Warn($"{app.DisplayName} ({app.PackageName}) is protected by Windows (DISM 0x{error.ExitCode:X8}); it stays registered in the image.");
+                    }
+                }, () => leftInPlace ? "Protected by Windows: left registered in the image" : null).ConfigureAwait(false);
+            }
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             var capabilityOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Capability && recipe.SelectedOptions.Contains(o.Id)).ToArray();
