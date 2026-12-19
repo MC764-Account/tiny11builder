@@ -4,9 +4,9 @@ using Xunit;
 namespace Tiny11Builder.Core.Tests;
 
 /// <summary>
-/// Build 26300 refuses to uninstall packages that ship as part of Windows: DISM answers "Removal failed. Please contact
-/// your software vendor." with error 15610 (0x80073CFA). One protected package must not abort the whole build, and the
-/// Windows Security system app is removed with its files instead of a DISM call that can never succeed.
+/// Build 26300 answers DISM /Remove-ProvisionedAppxPackage with "Error: 15610" (0x80073CFA) for packages that ship as
+/// part of Windows, and the original Core script never used that path for Defender: it removes the Defender client
+/// package with /Remove-Package and stops its services. One refusal must never abort the whole build.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class ProtectedAppRemovalTests
@@ -16,6 +16,9 @@ public sealed class ProtectedAppRemovalTests
     private const string ReportedOutput = "Deployment Image Servicing and Management tool\r\nVersion: 10.0.26100.10068\r\n\r\n" +
         "Image Version: 10.0.26300.9457\r\n\r\n\r\nError: 15610\r\n\r\nRemoval failed. Please contact your software vendor.\r\n\r\n" +
         @"The DISM log file can be found at F:\tiny11\tiny11-75d22b6e4f674dceadd99a0122521ad0\dism.log" + "\r\n";
+
+    private const string DefenderPackageListing =
+        "Package Identity : Windows-Defender-Client-Package~31bf3856ad364e35~amd64~~10.0.26100.1\r\nState : Installed\r\n";
 
     private static BuildEngine Engine(BuildFixture fixture, Func<IReadOnlyList<string>, ProcessResult?> replace) =>
         new(new CommandResultRunner(fixture.Runner, replace), new FakeMediaFactory(), fixture.Registry, fixture.Operations, new FakeHost());
@@ -45,18 +48,33 @@ public sealed class ProtectedAppRemovalTests
         Assert.Contains(fixture.Events, item => item.Contains("/Unmount-Image") && item.Contains("/Commit"));
     }
 
+    // tiny11Coremaker.ps1: "Removing Windows-Defender-Client-Package..." through /Remove-Package, never the app path.
     [Fact]
-    public async Task Windows_Security_is_removed_with_its_files_and_never_sent_to_DISM()
+    public async Task Defender_is_removed_as_a_component_package_not_as_a_provisioned_app()
     {
         using var fixture = new BuildFixture(26300, "x64");
-        const string listing = "DisplayName : Windows Security\r\nPackageName : Microsoft.SecHealthUI_1000.27777.1008.0_x64__8wekyb3d8bbwe\r\n";
-        var engine = Engine(fixture, args => args.Contains("/Get-ProvisionedAppxPackages") ? new ProcessResult(0, listing) : null);
+        var engine = Engine(fixture, args => args.Contains("/Get-Packages") ? new ProcessResult(0, DefenderPackageListing) : null);
         var recipe = fixture.Recipe with { SelectedOptions = ["defender"] };
 
         var result = await engine.BuildAsync(recipe, null, CancellationToken.None);
 
+        Assert.Contains(fixture.Events, item => item.Contains("/Remove-Package") && item.Contains("Windows-Defender-Client-Package"));
         Assert.DoesNotContain(fixture.Events, item => item.Contains("/Remove-ProvisionedAppxPackage"));
-        Assert.Contains(fixture.Events, item => item.Contains("/Unmount-Image") && item.Contains("/Commit"));
         Assert.DoesNotContain(result.Warnings, warning => warning.Contains("15610"));
+        Assert.Contains(fixture.Events, item => item.Contains("/Unmount-Image") && item.Contains("/Commit"));
+    }
+
+    [Fact]
+    public async Task A_refused_package_removal_is_a_warning_not_a_failed_build()
+    {
+        using var fixture = new BuildFixture(26300, "x64");
+        var engine = Engine(fixture, args => args.Contains("/Get-Packages") ? new ProcessResult(0, DefenderPackageListing) :
+            args.Contains("/Remove-Package") ? new ProcessResult(50, "Access is denied.") : null);
+        var recipe = fixture.Recipe with { SelectedOptions = ["defender"] };
+
+        var result = await engine.BuildAsync(recipe, null, CancellationToken.None);
+
+        Assert.Contains(result.Warnings, warning => warning.Contains("Windows-Defender-Client-Package") && warning.Contains("50"));
+        Assert.Equal("Completed", JobScenarios.StageStates(result.WorkDirectory)["Remove apps"]);
     }
 }

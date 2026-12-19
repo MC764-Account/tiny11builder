@@ -17,7 +17,7 @@ unchanged below for compatibility.
 
 | Mode | Behavior |
 | --- | --- |
-| Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings, plus the clean-taskbar, recent-items, privacy-lockdown and policy-based update groups. Update services, Defender, WinRE, Store and shared runtimes are kept, so those policies can be reverted. Choose Custom to edit removals or to add the separate Defender group. |
+| Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings, plus the clean-taskbar, recent-items, privacy-lockdown and policy-based update groups. Update services, Defender, WinRE, Store and shared runtimes are kept, so those policies can be reverted. Choose Custom to edit removals or to add the Defender group that Core uses by default. |
 | Tiny11 Core | Applies changes before resetting the component base. Keeps common-controls/GDI+/CRT/servicing files, deletes other WinSxS component folders, removes WinRE and disables Windows Update and Defender. These changes cannot be reversed. Use only for test VMs. |
 | Custom | Starts with no removals selected. Choose individual removal groups or list preinstalled apps, protected system apps, optional features, language capabilities, CBS packages, services, drivers and WinSxS component folders. Features and services also offer disable-only. Core's irreversible removals are a separate, unchecked option with the same warning and acknowledgement. |
 
@@ -38,11 +38,15 @@ Every value above is one that Windows 11 22H2 through 25H2 still reads, includin
 the privacy pages that 24H2 renamed; no group depends on a specific build number.
 Build, edition and future Windows releases can still ignore an individual policy.
 
-**Defender and Windows Security** is a separate Custom group rather than part of
-either preset: it disables the Defender services and real-time protection,
-removes the Windows Security app and hides its notifications and Settings page,
-while leaving the engine payload on disk so servicing still works. Updates can
-restore protection afterwards.
+**Defender and Windows Security** follows the original Core script: Core selects
+it, Tiny11 keeps Defender and offers the group in Custom. Removal uses the
+component package `Windows-Defender-Client-Package~31bf3856ad364e35` through
+`/Remove-Package`, the same call `tiny11Coremaker.ps1` makes, and then stops the
+Defender services, turns off real-time protection, deletes the Windows Security
+app files and hides its notifications and Settings page. A package DISM refuses
+to remove (15610 for packages that ship as part of Windows, 50 for access,
+0x800F0805 when it is already gone) is reported as a warning and left in place;
+it never aborts the build. Updates can restore protection afterwards.
 
 The presets are original-style, not command-for-command copies of the scripts.
 Tiny11 cleans superseded components without `/ResetBase`, preserving the

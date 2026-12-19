@@ -7,7 +7,7 @@ public enum Compression { Recovery, Maximum, Fast }
 public enum CleanupPreset { Balanced, Minimal, Original, Custom }
 public enum BuildFlavor { Regular, Core }
 public enum BuildMode { Tiny11, Tiny11Core, Custom }
-public enum OptionKind { App, Feature, Capability, Policy, File }
+public enum OptionKind { App, Feature, Capability, Policy, Package, File }
 public enum PolicyHive { Software, DefaultUser, System }
 public enum ImageItemKind { ProvisionedApp, SystemApp, Feature, Capability, Package, Service, ComponentPayload, FilePayload }
 public enum ExpertActionMode { Disable, Remove }

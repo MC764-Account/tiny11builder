@@ -10,6 +10,9 @@ public sealed partial class BuildEngine
     /// <summary>DISM prints <c>Error: 15610</c> for a package that ships as part of Windows and cannot be uninstalled.</summary>
     internal const int ProtectedPackageExitCode = 15610;
 
+    /// <summary>0x800F0805: the package is not present in this image any more.</summary>
+    internal const int NotPresentPackageExitCode = unchecked((int)0x800F0805);
+
     /// <summary>15610 is the low word of 0x80073CFA; some hosts surface the whole HRESULT instead, so both forms count.</summary>
     internal static bool IsProtectedPackageExitCode(int exitCode) =>
         exitCode is ProtectedPackageExitCode or unchecked((int)0x80073CFA);
@@ -317,7 +320,7 @@ public sealed partial class BuildEngine
                         () => ApplyDismActionAsync(dism, mount, action, token)).ConfigureAwait(false);
                 }
             }
-            Stage("Remove apps", "Removing selected provisioned apps by exact identity.");
+            Stage("Remove apps", "Removing selected provisioned apps and component packages by exact identity.");
             var appOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.App && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 ?
                 DismClient.ParseApps(await dism.RunAsync(token, $"/Image:{mount}", "/Get-ProvisionedAppxPackages").ConfigureAwait(false)) : [];
@@ -333,13 +336,6 @@ public sealed partial class BuildEngine
             {
                 var id = "app:" + app.PackageName;
                 var title = $"Remove {app.DisplayName} ({app.PackageName})";
-                // Windows Security is a system app on 24H2 and later: DISM answers 0x80073CFA, and the file stage removes its payload.
-                if (appOptions.Any(option => option.Id == "defender") &&
-                    app.PackageName.StartsWith("Microsoft.SecHealthUI_", StringComparison.OrdinalIgnoreCase))
-                {
-                    tracking.Skip(id, "Remove apps", title, "Windows system app; the payload is removed with the SystemApps files instead of DISM");
-                    continue;
-                }
                 var leftInPlace = false;
                 await tracking.RunAsync(id, "Remove apps", title, async () =>
                 {
@@ -354,6 +350,40 @@ public sealed partial class BuildEngine
                         session.Warn($"{app.DisplayName} ({app.PackageName}) is protected by Windows (DISM {error.ExitCode}); it stays registered in the image.");
                     }
                 }, () => leftInPlace ? "Protected by Windows: left registered in the image" : null).ConfigureAwait(false);
+            }
+            var packageOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Package && recipe.SelectedOptions.Contains(o.Id)).ToArray();
+            IReadOnlyList<ImageInventoryItem> componentPackages = packageOptions.Length > 0 ?
+                ImageInventory.ParseIdentityStates(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Packages").ConfigureAwait(false),
+                    "Package Identity", ImageItemKind.Package) : [];
+            foreach (var option in packageOptions)
+            {
+                var matches = componentPackages.Where(item => option.Targets.Any(target =>
+                        item.Identity.StartsWith(target, StringComparison.OrdinalIgnoreCase)))
+                    .DistinctBy(item => item.Identity, StringComparer.OrdinalIgnoreCase).ToArray();
+                if (matches.Length == 0)
+                {
+                    tracking.Skip("missing-package:" + option.Id, "Remove apps", option.Title, "Package not present in this image");
+                    continue;
+                }
+                foreach (var package in matches)
+                {
+                    var packageId = "package:" + package.Identity;
+                    var packageTitle = $"Remove package {package.Identity}";
+                    var packageLeft = false;
+                    await tracking.RunAsync(packageId, "Remove apps", packageTitle, async () =>
+                    {
+                        try
+                        {
+                            await dism.RunAsync(token, $"/Image:{mount}", "/Remove-Package", $"/PackageName:{package.Identity}", "/NoRestart").ConfigureAwait(false);
+                        }
+                        catch (DismCommandException error) when (IsProtectedPackageExitCode(error.ExitCode) || error.ExitCode is 50 or NotPresentPackageExitCode)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            packageLeft = true;
+                            session.Warn($"Windows refused to remove {package.Identity} (DISM {error.ExitCode}); it stays in the image.");
+                        }
+                    }, () => packageLeft ? "Refused by Windows: left in the image" : null).ConfigureAwait(false);
+                }
             }
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
