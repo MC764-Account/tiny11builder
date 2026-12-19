@@ -1083,7 +1083,7 @@ public sealed partial class MainWindow : Window
         CoreConsentStatus.Text = UiText.Get(coreAcknowledged ? "Core.Accepted" : "Core.WillAsk");
         ModeDescription.Text = UiText.FromEnglish(SelectedMode switch
         {
-            BuildMode.Tiny11 => "Original Tiny11 removals, including Edge/WebView2 and OneDrive binaries. Windows Update, Defender and recovery are kept. Choose Custom to change individual removals.",
+            BuildMode.Tiny11 => "Original Tiny11 removals, including Edge/WebView2 and OneDrive binaries, plus policy-based taskbar, suggestion, telemetry and update hardening. Update services, Defender and recovery are kept, so every added policy can be reverted. Choose Custom to change individual removals.",
             BuildMode.Tiny11Core => "Tiny11 Core removals, including irreversible component pruning. Choose Custom to change individual removals.",
             _ => "Start with nothing selected, then choose what to remove or disable. You can also list individual components, including protected items."
         });

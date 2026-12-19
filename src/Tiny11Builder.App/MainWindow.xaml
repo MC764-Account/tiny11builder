@@ -124,10 +124,10 @@
                                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                             <StackPanel Grid.Row="1" Spacing="10">
                                                 <TextBlock Text="Tiny11" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                <TextBlock Text="Use the original Tiny11 removals. Keep Windows Update and recovery."
+                                                <TextBlock Text="Original removals plus taskbar, suggestion, telemetry and update hardening."
                                                            Style="{StaticResource Secondary}" FontSize="13" local:Translation.Properties="Text=Text.UseTheOriginalTiny11RemovalsKeepWindowsUpdateAnd"/>
                                             </StackPanel>
-                                            <TextBlock Grid.Row="2" Text="Update support retained" FontSize="12" TextWrapping="Wrap"
+                                            <TextBlock Grid.Row="2" Text="Servicing kept, policies revertible" FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" local:Translation.Properties="Text=Text.UpdateSupportRetained"/>
                                         </Grid>
                                     </Button>
@@ -238,7 +238,7 @@
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="0"/><RowDefinition Height="0"/></Grid.RowDefinitions>
                                         <Button x:Name="Tiny11Selection" Style="{StaticResource ModeCard}" MinHeight="140" Click="OnRemovalModeClick" Tag="Tiny11" AutomationProperties.Name="Use Tiny11" local:Translation.Properties="AutomationProperties.Name=Text.UseTiny11">
-                                            <StackPanel Spacing="12"><FontIcon Glyph="&#xE7F4;" FontSize="48" HorizontalAlignment="Left"/><TextBlock Text="Tiny11" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Original removals. Keep update support." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.OriginalRemovalsKeepUpdateSupport"/></StackPanel>
+                                            <StackPanel Spacing="12"><FontIcon Glyph="&#xE7F4;" FontSize="48" HorizontalAlignment="Left"/><TextBlock Text="Tiny11" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Original removals plus taskbar, suggestion, telemetry and update hardening." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.OriginalRemovalsKeepUpdateSupport"/></StackPanel>
                                         </Button>
                                         <Button x:Name="CoreSelection" Grid.Column="1" Style="{StaticResource ModeCard}" MinHeight="140" Click="OnRemovalModeClick" Tag="Tiny11Core" AutomationProperties.Name="Use Tiny11 Core" local:Translation.Properties="AutomationProperties.Name=Text.UseTiny11Core">
                                             <StackPanel Spacing="12"><FontIcon Glyph="&#xE8B7;" FontSize="48" HorizontalAlignment="Left"/><TextBlock Text="Tiny11 Core" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Essentials only. For test VMs." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.EssentialsOnlyForTestVMs"/></StackPanel>
@@ -287,7 +287,8 @@
                                        Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.CheckedGroupsAreRemovedOrDisabledUncheckedGroupsAre"/>
                             <ComboBox x:Name="OptionFilter" Header="Show choices" SelectedIndex="0" SelectionChanged="OnOptionFilterChanged" HorizontalAlignment="Stretch" local:Translation.Properties="Header=Text.ShowChoices">
                                 <ComboBoxItem Content="All" Tag="" local:Translation.Properties="Content=Text.All"/><ComboBoxItem Content="Bundled apps" Tag="Bundled apps" local:Translation.Properties="Content=Text.BundledApps"/><ComboBoxItem Content="Optional features" Tag="Optional features" local:Translation.Properties="Content=Stage.Optionalfeatures"/>
-                                <ComboBoxItem Content="Windows settings" Tag="Windows settings" local:Translation.Properties="Content=Stage.Windowssettings"/><ComboBoxItem Content="Advanced / original builder" Tag="Advanced / original builder" local:Translation.Properties="Content=Text.AdvancedOriginalBuilder"/>
+                                <ComboBoxItem Content="Windows settings" Tag="Windows settings" local:Translation.Properties="Content=Stage.Windowssettings"/>
+                                <ComboBoxItem Content="Security" Tag="Security" local:Translation.Properties="Content=Text.Security"/><ComboBoxItem Content="Advanced / original builder" Tag="Advanced / original builder" local:Translation.Properties="Content=Text.AdvancedOriginalBuilder"/>
                             </ComboBox>
                             <ItemsControl x:Name="OptionsList">
                                 <ItemsControl.ItemTemplate>

@@ -31,12 +31,18 @@ public sealed class OfflineRegistry : IOfflineRegistry
         using (var select = system.OpenSubKey("Select"))
             current = select?.GetValue("Current") is int c && c is > 0 and < 1000 ? c : 1;
         var controlSet = $"ControlSet{current:D3}";
-        foreach (var id in recipe.SelectedOptions)
-            foreach (var value in PolicyCatalog.ForOption(id))
-                Set(value.Hive switch { PolicyHive.Software => software, PolicyHive.DefaultUser => user, _ => system },
-                    value.Key.Replace("{ControlSet}", controlSet, StringComparison.Ordinal), value.Name, value.Value, log);
-        if (recipe.PreferLocalAccount)
-            Set(software, @"Microsoft\Windows\CurrentVersion\OOBE", "BypassNRO", 1, log);
+        // Catalog order decides conflicts, so a later group always overrides an earlier one deterministically.
+        var selected = CleanupCatalog.Options.Where(option => recipe.SelectedOptions.Contains(option.Id))
+            .Select(option => option.Id).ToArray();
+        var values = selected.SelectMany(PolicyCatalog.ForOption).ToArray();
+        foreach (var value in values.Where(value => value.Hive != PolicyHive.DefaultUser))
+            Set(value.Hive == PolicyHive.Software ? software : system,
+                value.Key.Replace("{ControlSet}", controlSet, StringComparison.Ordinal), value.Name, value.Value, log);
+        var hiddenPages = selected.SelectMany(PolicyCatalog.HiddenSettingsPages).Distinct(StringComparer.Ordinal).ToArray();
+        if (hiddenPages.Length > 0)
+            Set(software, @"Microsoft\Windows\CurrentVersion\Policies\Explorer", "SettingsPageVisibility",
+                "hide:" + string.Join(';', hiddenPages), log);
+        ApplyToEveryUser(mountDirectory, user, values.Where(value => value.Hive == PolicyHive.DefaultUser).ToArray(), log);
         if (recipe.Flavor == BuildFlavor.Core)
         {
             foreach (var control in system.GetSubKeyNames().Where(key =>
@@ -55,6 +61,32 @@ public sealed class OfflineRegistry : IOfflineRegistry
             Set(software, @"Policies\Microsoft\Windows\WindowsUpdate", "DisableWindowsUpdateAccess", 1, log);
             Set(software, @"Policies\Microsoft\Windows Defender", "DisableAntiSpyware", 1, log);
             Set(software, @"Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring", 1, log);
+        }
+    }
+
+    // Settings meant for every user go to the default profile and to any profile the image already carries.
+    private static void ApplyToEveryUser(string mount, RegistryKey defaultUser, IReadOnlyList<PolicyValue> values, Action<string> log)
+    {
+        if (values.Count == 0) return;
+        foreach (var value in values) Set(defaultUser, value.Key, value.Name, value.Value, log);
+        var users = Path.Combine(mount, "Users");
+        if (!Directory.Exists(users)) return;
+        foreach (var directory in Directory.EnumerateDirectories(users).Order(StringComparer.Ordinal))
+        {
+            var profile = Path.GetFileName(directory);
+            if (profile is "Default" or "Public" or "All Users" or "Default User") continue;
+            var hivePath = Path.Combine(directory, "NTUSER.DAT");
+            if (!File.Exists(hivePath)) continue;
+            try
+            {
+                using var profileHive = Load(hivePath);
+                foreach (var value in values) Set(profileHive.Root, value.Key, value.Name, value.Value, log);
+                log($"Per-user settings applied to existing profile: {profile}");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or InvalidDataException)
+            {
+                log($"Existing profile {profile} was skipped: {error.Message}");
+            }
         }
     }
 

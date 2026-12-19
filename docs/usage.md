@@ -17,9 +17,28 @@ unchanged below for compatibility.
 
 | Mode | Behavior |
 | --- | --- |
-| Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings. Keeps Update, Defender, WinRE, Store and shared runtimes. Choose Custom to edit removals. |
+| Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings, plus the clean-taskbar, recent-items, privacy-lockdown and policy-based update groups. Update services, Defender, WinRE, Store and shared runtimes are kept, so those policies can be reverted. Choose Custom to edit removals or to add the separate Defender group. |
 | Tiny11 Core | Applies changes before resetting the component base. Keeps common-controls/GDI+/CRT/servicing files, deletes other WinSxS component folders, removes WinRE and disables Windows Update and Defender. These changes cannot be reversed. Use only for test VMs. |
 | Custom | Starts with no removals selected. Choose individual removal groups or list preinstalled apps, protected system apps, optional features, language capabilities, CBS packages, services, drivers and WinSxS component folders. Features and services also offer disable-only. Core's irreversible removals are a separate, unchecked option with the same warning and acknowledgement. |
+
+### Hardening groups
+
+Both presets select the four policy-only groups below. Nothing is deleted for
+them: each one writes Group Policy or offline-registry values, so a later
+change of the same setting restores the previous behaviour.
+
+| Group | What it changes |
+| --- | --- |
+| Clean taskbar | Hides the taskbar search box and the Task View button in the default profile and in every profile the image already carries, so new users inherit the same layout. |
+| Recent items and suggestions off | Clears the File Explorer privacy switches, the Start recent-apps/files/tips switches and the account-based recommendation switches, hides the navigation pane's Home and Gallery entries by pinning their class registrations out of the namespace tree, hides the Settings home page, and opens File Explorer at This PC. |
+| Privacy lockdown | Sends no diagnostic data and turns off error reporting, activity history, advertising ID, input personalization, app-launch tracking and speech-model downloads. App permissions such as location, camera and microphone are left alone. |
+| Disable updates | Group Policy only: no automatic updates, no access to any Windows Update feature (including Settings pages), and no Store app auto-updates, including the legacy Windows 8 value. Update services and files stay intact. |
+
+**Defender and Windows Security** is a separate Custom group rather than part of
+either preset: it disables the Defender services and real-time protection,
+removes the Windows Security app and hides its notifications and Settings page,
+while leaving the engine payload on disk so servicing still works. Updates can
+restore protection afterwards.
 
 The presets are original-style, not command-for-command copies of the scripts.
 Tiny11 cleans superseded components without `/ResetBase`, preserving the
@@ -81,8 +100,9 @@ The six-step wizard provides:
   not a VM-only DVD-disconnection workaround; Windows licensing and
   activation requirements are unchanged.
 - Optional .NET 3.5 from matching `sources\sxs`, compact installation, and
-  best-effort local-account setup. No account, password, product key, automatic
-  logon or EULA acceptance is injected.
+  answer-file local-account setup that skips only the network-connection and
+  Microsoft-account pages. The local-user page stays, and no account, password,
+  product key, automatic logon or EULA acceptance is injected.
 - Automatic image-tool detection and compatible-version checks. oscdimg is
   found locally or downloaded from Microsoft's symbol server with an exact
   SHA-256 pin. No tool-selection controls or script execution-policy changes.
@@ -336,11 +356,14 @@ private staged packages retained after a successful build.
 
 ### Windows Update after installation
 
-Tiny11 does **not** restrict Windows Update to security updates only. On a
-serviceable output, feature-update offers still depend on Microsoft's release
-eligibility, edition, hardware and any policies you configure separately.
-Feature updates can restore apps/settings removed from an older image. Core
-does not support Windows Update or later component servicing.
+Tiny11 and Tiny11 Core select the policy-based update group, so automatic
+updates, Windows Update access and Store app auto-updates are off after setup
+until those policy values are reverted; the update services themselves are
+untouched. Without that group, Windows Update is not restricted to security
+updates only: feature-update offers still depend on Microsoft's release
+eligibility, edition and hardware. Feature updates can restore apps and settings
+removed from an older image, including the policy changes above. Core does not
+support Windows Update or later component servicing.
 
 ### Tool trust and custom media
 
@@ -425,7 +448,8 @@ Insider page; the app does not handle your credentials.
 
 **Policies are build/edition dependent.** Successful offline registry writes are
 verified, but that does not prove that Home, Pro, Enterprise or a future build
-honors every policy. Required diagnostics remain in the Balanced profile.
+honors every policy. The `privacy` group keeps required diagnostics; the
+`privacy-lockdown` group sends none.
 Windows feature updates can restore apps and settings. Local-account and
 hardware-check settings are best effort, not guaranteed bypasses on new builds.
 No modification bypasses Windows licensing or activation.

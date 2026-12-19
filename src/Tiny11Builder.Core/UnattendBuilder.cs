@@ -14,7 +14,13 @@ public static class UnattendBuilder
             new XAttribute("versionScope", "nonSxS"), children);
         var oobe = new XElement(ns + "OOBE",
             new XElement(ns + "HideOEMRegistrationScreen", true));
-        if (recipe.PreferLocalAccount) oobe.Add(new XElement(ns + "HideOnlineAccountScreens", true));
+        if (recipe.PreferLocalAccount)
+        {
+            // Skip the network and Microsoft-account pages only; the local user page is kept.
+            oobe.Add(new XElement(ns + "HideOnlineAccountScreens", true));
+            oobe.Add(new XElement(ns + "HideWirelessSetupInOOBE", true));
+            oobe.Add(new XElement(ns + "HideLocalAccountScreen", false));
+        }
         return new XDocument(new XDeclaration("1.0", "utf-8", null),
             new XElement(ns + "unattend", new XAttribute(XNamespace.Xmlns + "wcm", wcm),
                 new XElement(ns + "settings", new XAttribute("pass", "windowsPE"),

@@ -28,7 +28,7 @@ walkthrough, see the [usage guide](docs/usage.md).
 
 | Choose | When it fits |
 | --- | --- |
-| **Tiny11** | A leaner image that keeps Windows Update, Defender and recovery. |
+| **Tiny11** | A leaner image that also turns off updates, telemetry, suggestions and taskbar extras by policy. Update services, Defender and recovery are kept, so the policies can be reverted. |
 | **Custom** | Choose removals yourself, or load a recipe and adjust it to your needs. |
 | **Tiny11 Core** | Disposable test VMs. Removes update and recovery support and disables Defender. |
 
@@ -45,8 +45,12 @@ walkthrough, see the [usage guide](docs/usage.md).
   in the order your image needs.
 - **Use your language.** English and Simplified Chinese are included.
   Additional languages can use [translation files](docs/translation.md).
-- **Go further with Custom.** Fine-tune individual removals and create a
-  smaller installer from your own Windows image.
+- **Harden by policy.** Clean taskbar, recent items and suggestions off,
+  privacy lockdown and policy-based update groups ship in both presets;
+  Defender and Windows Security stays a separate Custom group.
+- **Go further with Custom.** Fine-tune individual removals — including
+  Defender and Windows Security — and create a smaller installer from your own
+  Windows image.
 
 Turbo mode speeds up processing. Interrupted builds can resume once a saved
 image checkpoint is available.

@@ -129,6 +129,16 @@ public sealed class ImageOperations : IImageOperations
         if (options.Contains("onedrive-files"))
             foreach (var path in new[] { @"Windows\System32\OneDriveSetup.exe", @"Windows\SysWOW64\OneDriveSetup.exe" })
                 Remove(mount, path, log, turboMode: turboMode);
+        // Windows Security is a system app, not a provisioned package, so its payload is removed directly.
+        if (options.Contains("defender"))
+        {
+            var systemApps = Path.Combine(mount, @"Windows\SystemApps");
+            if (Directory.Exists(systemApps))
+                foreach (var directory in Directory.EnumerateDirectories(systemApps)
+                             .Where(path => Path.GetFileName(path).StartsWith("Microsoft.SecHealthUI_", StringComparison.OrdinalIgnoreCase))
+                             .Order(StringComparer.Ordinal).ToArray())
+                    Remove(mount, Path.GetRelativePath(mount, directory), log, turboMode: turboMode);
+        }
         if (!options.Contains("edge-files")) return;
         foreach (var basePath in new[] { "Program Files", "Program Files (x86)" })
             foreach (var name in new[] { "Edge", "EdgeCore", "EdgeUpdate", "EdgeWebView" })

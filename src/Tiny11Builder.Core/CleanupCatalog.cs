@@ -66,6 +66,12 @@ public static class CleanupCatalog
         Policy("hardware-bypass", "Bypass setup hardware requirements", "Set CPU, RAM, TPM, storage and Secure Boot bypass values in setup and Windows. Unsupported hardware may not work.", false, false),
         Policy("reserved-storage", "Disable reserved storage", "Stop reserving disk space for updates. This can leave less space available during servicing.", false, false),
         Policy("device-encryption", "Disable automatic device encryption", "Prevent automatic BitLocker device encryption; do not use if you require encryption by default.", false, false),
+        // A standalone group: the Tiny11 and Tiny11 Core presets keep their current Defender behaviour.
+        new("defender", "Defender and Windows Security", "Disable Microsoft Defender services, antivirus and real-time protection, remove the Windows Security app, and hide its notifications and Settings page. Engine files stay on disk and updates may restore protection.", "Security", OptionKind.App, false, false, ["Microsoft.SecHealthUI"]),
+        Policy("clean-taskbar", "Clean taskbar", "Hide the taskbar search box and the Task View button for every user, including new profiles.", true, true),
+        Policy("recent-recommendations", "Recent items and suggestions off", "Clear the File Explorer privacy switches and the recent apps, files and tips switches, hide the navigation pane's Home and Gallery entries, hide the Settings home page, and open File Explorer at This PC.", true, true),
+        Policy("privacy-lockdown", "Privacy lockdown", "Send no diagnostic data, and turn off error reporting, activity history, advertising ID, input personalization and app-usage tracking. App permissions such as location and camera stay unchanged.", true, true),
+        Policy("updates-off", "Disable updates by policy", "Group Policy only: turn off automatic updates, remove access to all Windows Update features, and stop Store app auto-updates. Update services and files stay intact so the change can be reverted.", true, true),
         NativePayloadOptions.Option("remove-wow64", "32-bit application support", "Remove SysWOW64 and 32-bit shared files. 32-bit applications will not work."),
         NativePayloadOptions.Option("remove-desktop-netfx", "Desktop .NET Framework", "Remove desktop .NET payloads and native-image caches. Managed applications may stop working."),
         NativePayloadOptions.Option("remove-ime-files", "IME input methods", "Remove Asian-language input-method payloads. Keep this group unchecked if you need those input methods."),
@@ -86,7 +92,9 @@ public static class CleanupCatalog
         {
             CleanupPreset.Balanced => o.Balanced,
             CleanupPreset.Minimal => o.Minimal,
-            CleanupPreset.Original => o.Kind == OptionKind.App || o.Id is not ("language-extras" or "legacy-capabilities"),
+            // The original script keeps Defender, so its group stays out of this preset too, like the
+            // extra language and payload groups.
+            CleanupPreset.Original => o.Id is not ("language-extras" or "legacy-capabilities" or "defender"),
             _ => false
         })
         .Select(o => o.Id).ToArray();
