@@ -30,7 +30,7 @@ walkthrough, see the [usage guide](docs/usage.md).
 | --- | --- |
 | **Tiny11** | A leaner image that also turns off updates, telemetry, suggestions and taskbar extras by policy. Update services, Defender and recovery are kept, so the policies can be reverted. |
 | **Custom** | Choose removals yourself, or load a recipe and adjust it to your needs. |
-| **Tiny11 Core** | Disposable test VMs. Removes update and recovery support and disables Defender. |
+| **Tiny11 Core** | Disposable test VMs. Removes update and recovery support and disables Windows Update. Defender is left alone unless you select it. |
 
 > **Try your image in a virtual machine first.** Core cannot be updated or
 > serviced. Advanced Custom removals can break Windows, apps or devices.
@@ -48,8 +48,9 @@ walkthrough, see the [usage guide](docs/usage.md).
 - **Harden by policy.** Clean taskbar, recent items and suggestions off,
   privacy lockdown and policy-based update groups ship in both presets.
   Defender and Windows Security sits first in the component list, is never
-  preselected, and removes the Defender client package the way
-  `tiny11Coremaker.ps1` does.
+  preselected, and owns every Defender change: it removes the client package
+  the way `tiny11Coremaker.ps1` does, and the Core removals switch never touches
+  Defender.
 - **Go further with Custom.** Fine-tune individual removals — including
   Defender and Windows Security — and create a smaller installer from your own
   Windows image.

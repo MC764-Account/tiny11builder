@@ -50,7 +50,8 @@ public sealed class OfflineRegistry : IOfflineRegistry
             {
                 using var services = OpenWriteKey(system, control + @"\Services");
                 var names = services.GetSubKeyNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var name in new[] { "wuauserv", "UsoSvc", "WaaSMedicSvc", "WinDefend", "WdNisSvc", "WdNisDrv", "WdFilter", "Sense" })
+                // Defender services are left alone here: the Defender and Windows Security group owns them.
+                foreach (var name in new[] { "wuauserv", "UsoSvc", "WaaSMedicSvc" })
                 {
                     if (!names.Contains(name)) { log($"Not present in {control}: service {name}"); continue; }
                     Set(system, $@"{control}\Services\{name}", "Start", 4, log);
@@ -59,8 +60,6 @@ public sealed class OfflineRegistry : IOfflineRegistry
             }
             Set(software, @"Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoUpdate", 1, log);
             Set(software, @"Policies\Microsoft\Windows\WindowsUpdate", "DisableWindowsUpdateAccess", 1, log);
-            Set(software, @"Policies\Microsoft\Windows Defender", "DisableAntiSpyware", 1, log);
-            Set(software, @"Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring", 1, log);
         }
     }
 

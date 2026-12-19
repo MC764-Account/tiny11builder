@@ -49,15 +49,55 @@ public sealed class NativeTests(Xunit.Abstractions.ITestOutputHelper output)
         using (var services = hive.Root.OpenSubKey(@"ControlSet001\Services"))
         {
             Assert.DoesNotContain("wuauserv", services!.GetSubKeyNames());
+            // The Core switch no longer owns Defender: its services keep the value the image shipped with.
             using var defender = services.OpenSubKey("WinDefend");
-            Assert.Equal(4, defender!.GetValue("Start"));
+            Assert.Equal(2, defender!.GetValue("Start"));
         }
         using (var hive = OfflineRegistry.Load(Path.Combine(mount, @"Windows\System32\config\SOFTWARE"), false))
-        using (var key = hive.Root.OpenSubKey(@"Policies\Microsoft\Windows\DataCollection"))
-            Assert.Equal(1, key!.GetValue("AllowTelemetry"));
+        {
+            using (var key = hive.Root.OpenSubKey(@"Policies\Microsoft\Windows\DataCollection"))
+                Assert.Equal(1, key!.GetValue("AllowTelemetry"));
+            Assert.Null(hive.Root.OpenSubKey(@"Policies\Microsoft\Windows Defender"));
+        }
         Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(mount)!, "*.hive.json"));
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         Assert.DoesNotContain(machine.GetSubKeyNames(), key => key.StartsWith("Tiny11Builder_Offline_", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_defender_group_owns_the_defender_services_and_policies()
+    {
+        using var fixture = new BuildFixture();
+        var mount = CreateOwnedMount(fixture.Root);
+        foreach (var relative in new[]
+        {
+            @"Windows\System32\config\SYSTEM", @"Windows\System32\config\SOFTWARE", @"Users\Default\NTUSER.DAT"
+        })
+        {
+            var file = Path.Combine(mount, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            if (File.Exists(file)) File.Delete(file);
+            SaveFixtureHive(file);
+        }
+        new OfflineRegistry().Apply(mount, new BuildRecipe
+        {
+            Flavor = BuildFlavor.Regular, SelectedOptions = ["defender"], PreferLocalAccount = true
+        }, output.WriteLine);
+        using (var hive = OfflineRegistry.Load(Path.Combine(mount, @"Windows\System32\config\SYSTEM"), false))
+        {
+            using var select = hive.Root.OpenSubKey("Select");
+            var current = (int)select!.GetValue("Current")!;
+            using var services = hive.Root.OpenSubKey($@"ControlSet{current:D3}\Services");
+            using var defender = services!.OpenSubKey("WinDefend");
+            Assert.Equal(4, defender!.GetValue("Start"));
+        }
+        using (var hive = OfflineRegistry.Load(Path.Combine(mount, @"Windows\System32\config\SOFTWARE"), false))
+        {
+            using var policy = hive.Root.OpenSubKey(@"Policies\Microsoft\Windows Defender");
+            Assert.Equal(1, policy!.GetValue("DisableAntiSpyware"));
+            using var explorer = hive.Root.OpenSubKey(@"Microsoft\Windows\CurrentVersion\Policies\Explorer");
+            Assert.Contains("virus", (string)explorer!.GetValue("SettingsPageVisibility")!);
+        }
     }
 
     [Fact]
@@ -559,7 +599,7 @@ public sealed class NativeTests(Xunit.Abstractions.ITestOutputHelper output)
                 using var services = system.Root.OpenSubKey($@"ControlSet{current:D3}\Services");
                 Assert.DoesNotContain("wuauserv", services!.GetSubKeyNames());
                 using var defender = services.OpenSubKey("WinDefend");
-                Assert.Equal(4, defender?.GetValue("Start"));
+                Assert.Equal(2, defender?.GetValue("Start"));
             }
             output.WriteLine("Core policies and expert service removal verified on private copies of real registry hives.");
         }

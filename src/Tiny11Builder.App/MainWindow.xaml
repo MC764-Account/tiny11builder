@@ -139,7 +139,7 @@
                                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                             <StackPanel Grid.Row="1" Spacing="10">
                                                 <TextBlock Text="Tiny11 Core" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                <TextBlock Text="Remove update and recovery support and disable Defender."
+                                                <TextBlock Text="Remove update and recovery support."
                                                            Style="{StaticResource Secondary}" FontSize="13" local:Translation.Properties="Text=Text.RemoveUpdateAndRecoverySupportAndDisableDefender"/>
                                             </StackPanel>
                                             <TextBlock Grid.Row="2" Text="For test VMs only" FontSize="12" TextWrapping="Wrap"
@@ -249,7 +249,7 @@
                                     </Grid>
                                     <TextBlock x:Name="ModeDescription" Style="{StaticResource Secondary}"/>
                                     <InfoBar x:Name="CoreWarning" IsOpen="False" IsClosable="False" Severity="Warning" Title="Core removes update and recovery support."
-                                             Message="Core deletes component files and WinRE, and disables Windows Update and Defender. Include updates, languages and features before pruning; you cannot add them afterward. Test the image in a VM." local:Translation.Properties="Title=Text.CoreRemovesUpdateAndRecoverySupport;Message=Text.CoreDeletesComponentFilesAndWinREAndDisablesWindows"/>
+                                             Message="Core deletes component files and WinRE, and disables Windows Update. Include updates, languages and features before pruning; you cannot add them afterward. Test the image in a VM." local:Translation.Properties="Title=Text.CoreRemovesUpdateAndRecoverySupport;Message=Text.CoreDeletesComponentFilesAndWinREAndDisablesWindows"/>
                                     <TextBlock x:Name="CoreConsentStatus" Visibility="Collapsed" Text="You will be asked to accept Core's limitations before continuing." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Core.WillAsk"/>
                                     <TextBlock x:Name="SelectionCount" Style="{StaticResource Secondary}"/>
                                 </StackPanel>
@@ -258,7 +258,7 @@
                                 <StackPanel Spacing="14">
                                     <TextBlock Text="These are the preset's configured actions, not components confirmed present in this image. Availability depends on the Windows version and edition. Missing items are skipped and recorded in the build log."
                                                Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.TheseAreThePresetSConfiguredActionsNotComponents"/>
-                                    <TextBlock x:Name="PresetCoreDetails" Visibility="Collapsed" Text="Core also irreversibly prunes component files, removes the recovery environment, and disables Windows Update and Microsoft Defender. Updates selected in Build settings are integrated before pruning; future servicing is not supported."
+                                    <TextBlock x:Name="PresetCoreDetails" Visibility="Collapsed" Text="Core also irreversibly prunes component files, removes the recovery environment, and disables Windows Update. Updates selected in Build settings are integrated before pruning; future servicing is not supported."
                                                Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.CoreAlsoIrreversiblyPrunesComponentFilesRemovesTheRecovery"/>
                                     <ItemsControl x:Name="PresetOptionsList" AutomationProperties.Name="Preset removal groups" local:Translation.Properties="AutomationProperties.Name=Text.PresetRemovalGroups">
                                         <ItemsControl.ItemTemplate><DataTemplate>
@@ -276,7 +276,9 @@
                             <StackPanel x:Name="CustomChoices" Visibility="Collapsed" Spacing="18">
                             <Button x:Name="LoadCustomRecipeButton" Content="Load recipe…" Click="OnLoadCustomRecipe"
                                     HorizontalAlignment="Left" local:Translation.Properties="Content=CustomEntry.Load;AutomationProperties.HelpText=CustomEntry.Help"/>
-                            <ToggleSwitch x:Name="CustomCoreCheck" Header="Apply Core removals" OffContent="Keep servicing, recovery and Defender" OnContent="Remove servicing, recovery and Defender" Toggled="OnCustomCoreChanged" local:Translation.Properties="Header=Text.ApplyCoreRemovals;OffContent=Text.KeepServicingRecoveryAndDefender;OnContent=Text.RemoveServicingRecoveryAndDefender"/>
+                            <ToggleSwitch x:Name="CustomCoreCheck" Header="Apply Core removals" OffContent="Keep servicing and recovery" OnContent="Remove servicing and recovery" Toggled="OnCustomCoreChanged" local:Translation.Properties="Header=Text.ApplyCoreRemovals;OffContent=Text.KeepServicingRecoveryAndDefender;OnContent=Text.RemoveServicingRecoveryAndDefender"/>
+                            <TextBlock Text="Core removals prune component payloads, delete WinRE and disable Windows Update. Defender and Windows Security stays a separate group in the list below; this switch never changes it."
+                                       Style="{StaticResource Secondary}" FontSize="13" TextWrapping="Wrap" local:Translation.Properties="Text=Text.CoreRemovalsKeepDefenderSeparate"/>
                             <InfoBar x:Name="NativePayloadWarning" IsOpen="False" IsClosable="False" Severity="Warning"
                                      Title="Direct file removals"
                                      Message="The selected groups can remove 32-bit support, .NET, input methods, speech or drivers. Applications and devices may stop working."

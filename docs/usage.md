@@ -18,7 +18,7 @@ unchanged below for compatibility.
 | Mode | Behavior |
 | --- | --- |
 | Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings, plus the clean-taskbar, recent-items, privacy-lockdown and policy-based update groups. Update services, Defender, WinRE, Store and shared runtimes are kept, so those policies can be reverted. Choose Custom to edit removals or to add the Defender and Windows Security group. |
-| Tiny11 Core | Applies changes before resetting the component base. Keeps common-controls/GDI+/CRT/servicing files, deletes other WinSxS component folders, removes WinRE and disables Windows Update and Defender. These changes cannot be reversed. Use only for test VMs. |
+| Tiny11 Core | Applies changes before resetting the component base. Keeps common-controls/GDI+/CRT/servicing files, deletes other WinSxS component folders, removes WinRE and disables Windows Update. Defender is untouched unless you select its group. These changes cannot be reversed. Use only for test VMs. |
 | Custom | Starts with no removals selected. Choose individual removal groups or list preinstalled apps, protected system apps, optional features, language capabilities, CBS packages, services, drivers and WinSxS component folders. Features and services also offer disable-only. Core's irreversible removals are a separate, unchecked option with the same warning and acknowledgement. |
 
 ### Hardening groups
@@ -38,8 +38,9 @@ Every value above is one that Windows 11 22H2 through 25H2 still reads, includin
 the privacy pages that 24H2 renamed; no group depends on a specific build number.
 Build, edition and future Windows releases can still ignore an individual policy.
 
-**Defender and Windows Security** is the first entry in the component list and is
-never preselected. It removes what the original Core script removes — the
+**Defender and Windows Security** is the first entry in the component list, is
+never preselected, and is the only place Defender changes come from — the Core
+removals switch no longer disables Defender services or policies. It removes what the original Core script removes — the
 component package `Windows-Defender-Client-Package~31bf3856ad364e35` through
 `/Remove-Package` — and then stops the Defender services, turns off real-time
 protection, deletes the Windows Security app files and hides its notifications
@@ -738,7 +739,7 @@ installation and local-account setup. Local-account bypasses may not work on
 newer Windows builds.
 
 **tiny11 Core** removes component-store files and Windows recovery support, and
-disables Windows Update and Defender. You cannot add languages, updates or
+disables Windows Update. You cannot add languages, updates or
 features afterward. Use it only for test VMs.
 
 ---
