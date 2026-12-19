@@ -31,8 +31,12 @@ change of the same setting restores the previous behaviour.
 | --- | --- |
 | Clean taskbar | Hides the taskbar search box and the Task View button in the default profile and in every profile the image already carries, so new users inherit the same layout. |
 | Recent items and suggestions off | Clears the File Explorer privacy switches, the Start recent-apps/files/tips switches and the account-based recommendation switches, hides the navigation pane's Home and Gallery entries by pinning their class registrations out of the namespace tree, hides the Settings home page, and opens File Explorer at This PC. |
-| Privacy lockdown | Sends no diagnostic data and turns off error reporting, activity history, advertising ID, input personalization, app-launch tracking and speech-model downloads. App permissions such as location, camera and microphone are left alone. |
+| Privacy lockdown | Sends no diagnostic data and turns off error reporting, activity history, advertising ID, input personalization, app-launch tracking, speech-model downloads, website access to the language list, device search history, cloud search and the Settings suggestion switches. Location, camera and microphone permissions are left alone. Every value is one that these pages still honor on 24H2 and later. |
 | Disable updates | Group Policy only: no automatic updates, no access to any Windows Update feature (including Settings pages), and no Store app auto-updates, including the legacy Windows 8 value. Update services and files stay intact. |
+
+Every value above is one that Windows 11 22H2 through 25H2 still reads, including
+the privacy pages that 24H2 renamed; no group depends on a specific build number.
+Build, edition and future Windows releases can still ignore an individual policy.
 
 **Defender and Windows Security** is a separate Custom group rather than part of
 either preset: it disables the Defender services and real-time protection,

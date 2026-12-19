@@ -672,7 +672,7 @@
     "Option.recent-recommendations.Title": "Recent items and suggestions off",
     "Option.recent-recommendations.Description": "Clear the File Explorer privacy switches and the recent apps, files and tips switches, hide the navigation pane's Home and Gallery entries, hide the Settings home page, and open File Explorer at This PC.",
     "Option.privacy-lockdown.Title": "Privacy lockdown",
-    "Option.privacy-lockdown.Description": "Send no diagnostic data, and turn off error reporting, activity history, advertising ID, input personalization and app-usage tracking. App permissions such as location and camera stay unchanged.",
+    "Option.privacy-lockdown.Description": "Send no diagnostic data and turn off error reporting, activity history, advertising ID, input personalization, app-launch tracking, speech-model downloads, website access to the language list, device search history, cloud search and Settings suggestions. Location, camera and other app permissions stay unchanged. Every value is one these pages still honor in 24H2 and later.",
     "Option.updates-off.Title": "Disable updates by policy",
     "Option.updates-off.Description": "Group Policy only: turn off automatic updates, remove access to all Windows Update features, and stop Store app auto-updates. Update services and files stay intact so the change can be reverted.",
     "Option.copilot.Title": "Disable Copilot and Recall",

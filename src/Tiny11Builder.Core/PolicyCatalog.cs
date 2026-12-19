@@ -143,6 +143,18 @@ public static class PolicyCatalog
                 User(@"Software\Microsoft\InputPersonalization\TrainedDataStore", "HarvestContacts", 0);
                 User(@"Software\Microsoft\Input\TIPC", "Enabled", 0);
                 User(@"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", 0);
+                // The privacy pages that Windows 11 24H2 and later still show: language-list access,
+                // search history and cloud search, plus the Settings suggestion switches.
+                User(@"Control Panel\International\User Profile", "HttpAcceptLanguageOptOut", 1);
+                foreach (var name in new[] { "IsDeviceSearchHistoryEnabled", "IsMSACloudSearchEnabled", "IsAADCloudSearchEnabled" })
+                    User(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", name, 0);
+                foreach (var name in new[]
+                {
+                    "SoftLandingEnabled", "SystemPaneSuggestionsEnabled", "SubscribedContent-338388Enabled",
+                    "SubscribedContent-338393Enabled", "SubscribedContent-353694Enabled", "SubscribedContent-353696Enabled"
+                }) User(content, name, 0);
+                Machine(@"Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", 1);
+                Machine(@"Policies\Microsoft\Windows\AdvertisingInfo", "DisabledByGroupPolicy", 1);
                 // App-launch tracking and speech-model downloads stay off; app permissions such as location and camera are untouched.
                 User(advanced, "Start_TrackProgs", 0);
                 Machine(@"Policies\Microsoft\Speech", "AllowSpeechModelUpdate", 0);

@@ -85,6 +85,19 @@ public sealed class HardeningGroupTests
         Assert.Contains(values, value => value.Hive == PolicyHive.System &&
             value.Key == @"{ControlSet}\Services\DiagTrack" && Equals(value.Value, 4));
         Assert.Contains(values, value => value.Name == "Start_TrackProgs" && Equals(value.Value, 0));
+        // Privacy pages that 24H2 and later still show.
+        Assert.Contains(values, value => value.Hive == PolicyHive.DefaultUser &&
+            value.Key == @"Control Panel\International\User Profile" &&
+            value.Name == "HttpAcceptLanguageOptOut" && Equals(value.Value, 1));
+        foreach (var name in new[] { "IsDeviceSearchHistoryEnabled", "IsMSACloudSearchEnabled", "IsAADCloudSearchEnabled" })
+            Assert.Contains(values, value => value.Key == @"Software\Microsoft\Windows\CurrentVersion\SearchSettings" &&
+                value.Name == name && Equals(value.Value, 0));
+        Assert.Contains(values, value => value.Key == @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" &&
+            value.Name == "SubscribedContent-338393Enabled" && Equals(value.Value, 0));
+        Assert.Contains(values, value => value.Hive == PolicyHive.Software &&
+            value.Key == @"Policies\Microsoft\Windows\CloudContent" && value.Name == "DisableWindowsConsumerFeatures");
+        Assert.Contains(values, value => value.Hive == PolicyHive.Software &&
+            value.Key == @"Policies\Microsoft\Windows\AdvertisingInfo" && value.Name == "DisabledByGroupPolicy");
         Assert.DoesNotContain(values, value => value.Key.Contains("CapabilityAccessManager", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(values, value => value.Name is "DisableLocation" or "DisableCamera");
     }
