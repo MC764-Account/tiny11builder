@@ -11,7 +11,7 @@ namespace Tiny11Builder.Core.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class ProtectedAppRemovalTests
 {
-    private const int ProtectedExitCode = unchecked((int)0x80073CFA);
+    private const int ProtectedExitCode = 15610;
 
     private const string ReportedOutput = "Deployment Image Servicing and Management tool\r\nVersion: 10.0.26100.10068\r\n\r\n" +
         "Image Version: 10.0.26300.9457\r\n\r\n\r\nError: 15610\r\n\r\nRemoval failed. Please contact your software vendor.\r\n\r\n" +
@@ -25,6 +25,9 @@ public sealed class ProtectedAppRemovalTests
     {
         Assert.Equal(15610, ProtectedExitCode);
         Assert.Equal(ProtectedExitCode, BuildEngine.ProtectedPackageExitCode);
+        Assert.True(BuildEngine.IsProtectedPackageExitCode(15610));
+        Assert.True(BuildEngine.IsProtectedPackageExitCode(unchecked((int)0x80073CFA)));
+        Assert.False(BuildEngine.IsProtectedPackageExitCode(50));
     }
 
     [Fact]
@@ -37,7 +40,7 @@ public sealed class ProtectedAppRemovalTests
         var result = await engine.BuildAsync(fixture.Recipe, null, CancellationToken.None);
 
         Assert.Contains(result.Warnings, warning =>
-            warning.Contains("protected by Windows", StringComparison.OrdinalIgnoreCase) && warning.Contains("0x80073CFA"));
+            warning.Contains("protected by Windows", StringComparison.OrdinalIgnoreCase) && warning.Contains("15610"));
         Assert.Equal("Completed", JobScenarios.StageStates(result.WorkDirectory)["Remove apps"]);
         Assert.Contains(fixture.Events, item => item.Contains("/Unmount-Image") && item.Contains("/Commit"));
     }
@@ -54,6 +57,6 @@ public sealed class ProtectedAppRemovalTests
 
         Assert.DoesNotContain(fixture.Events, item => item.Contains("/Remove-ProvisionedAppxPackage"));
         Assert.Contains(fixture.Events, item => item.Contains("/Unmount-Image") && item.Contains("/Commit"));
-        Assert.DoesNotContain(result.Warnings, warning => warning.Contains("0x80073CFA"));
+        Assert.DoesNotContain(result.Warnings, warning => warning.Contains("15610"));
     }
 }

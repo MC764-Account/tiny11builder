@@ -7,8 +7,12 @@ namespace Tiny11Builder.Core;
 
 public sealed partial class BuildEngine
 {
-    /// <summary>0x80073CFA (15610): the package ships as part of Windows, so DISM refuses to uninstall it.</summary>
-    internal const int ProtectedPackageExitCode = unchecked((int)0x80073CFA);
+    /// <summary>DISM prints <c>Error: 15610</c> for a package that ships as part of Windows and cannot be uninstalled.</summary>
+    internal const int ProtectedPackageExitCode = 15610;
+
+    /// <summary>15610 is the low word of 0x80073CFA; some hosts surface the whole HRESULT instead, so both forms count.</summary>
+    internal static bool IsProtectedPackageExitCode(int exitCode) =>
+        exitCode is ProtectedPackageExitCode or unchecked((int)0x80073CFA);
 
     private readonly IProcessRunner runner;
     private readonly IMediaSourceFactory mediaFactory;
@@ -343,11 +347,11 @@ public sealed partial class BuildEngine
                     {
                         await dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}").ConfigureAwait(false);
                     }
-                    catch (DismCommandException error) when (error.ExitCode == ProtectedPackageExitCode)
+                    catch (DismCommandException error) when (IsProtectedPackageExitCode(error.ExitCode))
                     {
                         token.ThrowIfCancellationRequested();
                         leftInPlace = true;
-                        session.Warn($"{app.DisplayName} ({app.PackageName}) is protected by Windows (DISM 0x{error.ExitCode:X8}); it stays registered in the image.");
+                        session.Warn($"{app.DisplayName} ({app.PackageName}) is protected by Windows (DISM {error.ExitCode}); it stays registered in the image.");
                     }
                 }, () => leftInPlace ? "Protected by Windows: left registered in the image" : null).ConfigureAwait(false);
             }
