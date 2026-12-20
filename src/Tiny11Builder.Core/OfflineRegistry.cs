@@ -104,7 +104,7 @@ public sealed class OfflineRegistry : IOfflineRegistry
     private static void Set(RegistryKey root, string path, string name, object value, Action<string> log)
     {
         // A service that this build does not carry cannot be disabled; creating the key would only invent one.
-        if (path.Contains(@"\Services\", StringComparison.OrdinalIgnoreCase) && root.OpenSubKey(path) is null)
+        if (path.Contains(@"\Services\", StringComparison.OrdinalIgnoreCase) && !KeyExists(root, path))
         {
             log($"Service not in this image: {path} (left alone)");
             return;
@@ -133,6 +133,12 @@ public sealed class OfflineRegistry : IOfflineRegistry
             throw new UnauthorizedAccessException($"Cannot write or verify offline registry value {root.Name}\\{path}\\{name}.", error);
         }
         log($"Policy written: {path}\\{name} = {value}");
+    }
+
+    private static bool KeyExists(RegistryKey root, string path)
+    {
+        using var key = root.OpenSubKey(path);
+        return key is not null;
     }
 
     private static void WriteValue(RegistryKey root, string path, string name, object value)
