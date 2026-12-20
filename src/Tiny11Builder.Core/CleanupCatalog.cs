@@ -6,7 +6,20 @@ public static class CleanupCatalog
     [
         // First in the list and never preselected: the original Core script removes the Defender client package, and
         // this group does the same on request. Neither preset selects it.
-        new("defender", "Defender and Windows Security", "Remove the Defender client package the way the original Core script does, stop its services and real-time protection, delete the Windows Security app files, and hide its notifications and Settings page. Updates may restore protection.", "Security", OptionKind.Package, false, false, ["Windows-Defender-Client-Package~31bf3856ad364e35"]),
+                new("defender", "Defender and Windows Security",
+            "Remove whichever Defender client package this build carries, stop its services and real-time protection, delete the Windows Security app files, and hide its notifications and Settings page. The log lists what the image actually has, so the same switch works on every Windows 11 build. Updates may restore protection.",
+            "Security", OptionKind.Package, false, false,
+            ["Windows-Defender-Client-Package~31bf3856ad364e35", "Microsoft-Windows-Defender-Client-Package~31bf3856ad364e35",
+             "Windows-Defender-Package~31bf3856ad364e35"]),
+        new("defender-extra", "Defender packages beyond the client",
+            "Also remove the Defender group-policy, Application Guard inbox and Sense client packages when this build carries them.",
+            "Security", OptionKind.Package, false, false,
+            ["Windows-Defender-Group-Policy-Package~31bf3856ad364e35",
+             "Windows-Defender-ApplicationGuard-Inbox-Package~31bf3856ad364e35",
+             "Microsoft-Windows-SenseClient-Package~31bf3856ad364e35"]) { CustomOnly = true },
+        NativePayloadOptions.Option("defender-engine", "Delete the Defender engine files",
+            "Delete the Defender engine, its drivers and the Security Health payload from disk, which is what makes removal complete. The servicing baseline Defender relies on goes with it, so Windows Update can no longer repair Defender and the image is test-only. Choose Defender and Windows Security as well.",
+            "Security"),
 
         App("copilot-app", "Copilot apps", "Remove preinstalled Copilot apps. Keep shared runtimes and shell components.", true, true,
             "Microsoft.Copilot", "Microsoft.Windows.Copilot", "Microsoft.549981C3F5F10"),
@@ -120,6 +133,16 @@ public static class CleanupCatalog
         return !recipe.ShrinkBootImage && recipe.ExpertActions.Length == 0 && recipe.IsoSizeLimitBytes is null &&
             recipe.SelectedOptions.ToHashSet(StringComparer.Ordinal).SetEquals(ForMode(preset))
             ? preset : BuildMode.Custom;
+    }
+
+    // Package identities change between Windows 11 builds (the prefix, the servicing stack tag and the language
+    // suffix all move), so a target is a prefix, or a glob when it carries an asterisk.
+    public static bool MatchesPackage(string identity, string target)
+    {
+        if (!target.Contains('*', StringComparison.Ordinal))
+            return identity.StartsWith(target, StringComparison.OrdinalIgnoreCase);
+        var pattern = "^" + System.Text.RegularExpressions.Regex.Escape(target).Replace("\\*", ".*", StringComparison.Ordinal);
+        return System.Text.RegularExpressions.Regex.IsMatch(identity, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     public static bool MatchesApp(CleanupOption option, ProvisionedApp app) =>

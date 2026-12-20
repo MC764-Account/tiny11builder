@@ -10,11 +10,19 @@ internal static class NativePayloadOptions
         ["remove-ime-files"] = [@"Windows\IME", @"Windows\System32\IME", @"Windows\System32\InputMethod"],
         ["remove-speech-files"] = [@"Windows\Speech", @"Windows\Speech_OneCore", @"Windows\OCR"],
         ["remove-print-drivers"] = [],
-        ["remove-extra-media"] = [@"Windows\Web", @"Windows\Media", @"Windows\Help", @"Windows\Cursors"]
+        ["remove-extra-media"] = [@"Windows\Web", @"Windows\Media", @"Windows\Help", @"Windows\Cursors"],
+        ["defender-engine"] =
+        [
+            @"Program Files\Windows Defender", @"Program Files\Windows Defender Advanced Threat Protection",
+            @"Windows\System32\SecurityHealth", @"Windows\System32\MsMpEng.exe",
+            @"Windows\System32\MpDefenderCoreService.exe", @"Windows\System32\SecurityHealthService.exe",
+            @"Windows\System32\drivers\WdFilter.sys", @"Windows\System32\drivers\WdNisDrv.sys",
+            @"Windows\System32\drivers\WdBoot.sys", @"Windows\System32\drivers\WdDevFlt.sys"
+        ]
     };
 
-    public static CleanupOption Option(string id, string title, string description) =>
-        new(id, title, description, "Advanced / original builder", OptionKind.File, false, false, Paths[id]) { CustomOnly = true };
+    public static CleanupOption Option(string id, string title, string description, string category = "Advanced / original builder") =>
+        new(id, title, description, category, OptionKind.File, false, false, Paths[id]) { CustomOnly = true };
 
     public static bool IsSelected(string id) => Paths.ContainsKey(id);
 

@@ -50,7 +50,10 @@ walkthrough, see the [usage guide](docs/usage.md).
   Defender and Windows Security sits first in the component list, is never
   preselected, and owns every Defender change: it removes the client package
   the way `tiny11Coremaker.ps1` does, and the Core removals switch never touches
-  Defender.
+  Defender. It matches every Defender package name Windows 11 has shipped and logs
+  what the image actually contains; two Custom-only groups extend it to the
+  group-policy, Application Guard and Sense packages and to deleting the engine
+  payload itself.
 - **Go further with Custom.** Fine-tune individual removals — including
   Defender and Windows Security — and create a smaller installer from your own
   Windows image.

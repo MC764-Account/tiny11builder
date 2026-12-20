@@ -435,12 +435,16 @@ public sealed partial class BuildEngine
                     "Package Identity", ImageItemKind.Package);
                 foreach (var option in packageOptions)
                 {
+                    var defender = option.Id == "defender";
+                    if (defender) Log(DefenderPresence.Probe(mount, componentPackages).Describe());
                     var matches = componentPackages.Where(item => option.Targets.Any(target =>
-                            item.Identity.StartsWith(target, StringComparison.OrdinalIgnoreCase)))
+                            CleanupCatalog.MatchesPackage(item.Identity, target)))
                         .DistinctBy(item => item.Identity, StringComparer.OrdinalIgnoreCase).ToArray();
                     if (matches.Length == 0)
                     {
-                        tracking.Skip("missing-package:" + option.Id, "Remove packages", option.Title, "Package not present in this image");
+                        tracking.Skip("missing-package:" + option.Id, "Remove packages", option.Title, defender ?
+                            "No Defender client package in this image. The services, policies and app files this group covers are still applied." :
+                            "Package not present in this image");
                         continue;
                     }
                     foreach (var package in matches)
@@ -480,6 +484,8 @@ public sealed partial class BuildEngine
                     return Task.CompletedTask;
                 }).ConfigureAwait(false);
             File.WriteAllText(Path.Combine(staging, "autounattend.xml"), UnattendBuilder.Create(image, recipe));
+            if (recipe.SelectedOptions.Contains("defender-engine") && !recipe.SelectedOptions.Contains("defender"))
+                session.Warn("The Defender engine files are being deleted without the Defender and Windows Security group, so its services and policies stay enabled.");
             Stage("Advanced payloads", "Applying original-builder and expert payload removals to the offline copy only.");
             if (RemovesComponentPayloads(recipe)) await EnsureNoPendingOperationsAsync(session, token).ConfigureAwait(false);
             imageOperations.RemoveOriginalFiles(mount, image.Architecture, OriginalFileOptions(session), Log, recipe.TurboMode);

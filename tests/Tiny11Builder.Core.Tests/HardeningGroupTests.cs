@@ -30,7 +30,8 @@ public sealed class HardeningGroupTests
         Assert.Equal("defender", defender.Id);
         Assert.Equal("Security", defender.Category);
         Assert.Equal(OptionKind.Package, defender.Kind);
-        Assert.Equal(["Windows-Defender-Client-Package~31bf3856ad364e35"], defender.Targets);
+        Assert.Equal(["Windows-Defender-Client-Package~31bf3856ad364e35", "Microsoft-Windows-Defender-Client-Package~31bf3856ad364e35",
+            "Windows-Defender-Package~31bf3856ad364e35"], defender.Targets);
         Assert.DoesNotContain("defender", CleanupCatalog.ForMode(mode));
     }
 
@@ -140,5 +141,59 @@ public sealed class HardeningGroupTests
         var disabled = UnattendBuilder.Create(new WindowsImage(1, "Windows 11 Pro", "", "x64",
             new Version(10, 0, 22631, 1), "Professional", "Client", 1), new());
         Assert.Empty(XDocument.Parse(disabled).Descendants(ns + "HideOnlineAccountScreens"));
+    }
+
+    [Theory]
+    [InlineData("Windows-Defender-Client-Package~31bf3856ad364e35~amd64~~10.0.26100.1", "Windows-Defender-Client-Package~31bf3856ad364e35", true)]
+    [InlineData("Microsoft-Windows-Defender-Client-Package~31bf3856ad364e35~amd64~~10.0.22621.1", "Microsoft-Windows-Defender-Client-Package~31bf3856ad364e35", true)]
+    [InlineData("Windows-Defender-Client-Package~31bf3856ad364e35~amd64~~10.0.26100.1", "Windows-Defender-*-Package~31bf3856ad364e35", true)]
+    [InlineData("Windows-Defender-Group-Policy-Package~31bf3856ad364e35", "Windows-Defender-Package~31bf3856ad364e35", false)]
+    [InlineData("Microsoft-Windows-SenseClient-Package~31bf3856ad364e35", "Windows-Defender-Client-Package~31bf3856ad364e35", false)]
+    public void Package_targets_cover_the_identity_shapes_Windows_11_builds_use(string identity, string target, bool expected) =>
+        Assert.Equal(expected, CleanupCatalog.MatchesPackage(identity, target));
+
+    [Fact]
+    public void Defender_presence_reports_what_the_image_carries()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "tiny11-defender-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, @"Windows\System32"));
+        File.WriteAllText(Path.Combine(root, @"Windows\System32\MsMpEng.exe"), "payload");
+        try
+        {
+            var presence = DefenderPresence.Probe(root,
+            [
+                new(ImageItemKind.Package, "Windows-Defender-Client-Package~31bf3856ad364e35~amd64~~10.0.26100.1", "Installed", true),
+                new(ImageItemKind.Package, "Microsoft-Windows-Foo-Package~31bf3856ad364e35", "Installed", true),
+            ]);
+            Assert.Single(presence.Packages);
+            Assert.Contains(@"Windows\System32\MsMpEng.exe", presence.Files);
+            Assert.True(presence.IsPresent);
+            Assert.Contains("Windows-Defender-Client-Package", presence.Describe());
+
+            var empty = DefenderPresence.Probe(Path.Combine(root, "nowhere"), []);
+            Assert.False(empty.IsPresent);
+            Assert.Contains("packages=[none]", empty.Describe());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_aggressive_Defender_options_are_custom_only()
+    {
+        foreach (var id in new[] { "defender-extra", "defender-engine" })
+        {
+            var option = CleanupCatalog.Options.Single(item => item.Id == id);
+            Assert.True(option.CustomOnly);
+            Assert.Equal("Security", option.Category);
+            Assert.DoesNotContain(id, CleanupCatalog.ForMode(BuildMode.Tiny11));
+            Assert.DoesNotContain(id, CleanupCatalog.ForMode(BuildMode.Tiny11Core));
+        }
+        var engine = CleanupCatalog.Options.Single(item => item.Id == "defender-engine");
+        Assert.Equal(OptionKind.File, engine.Kind);
+        Assert.True(NativePayloadOptions.IsSelected("defender-engine"));
+        Assert.Contains(@"Program Files\Windows Defender", engine.Targets);
     }
 }

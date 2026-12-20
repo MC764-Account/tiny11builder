@@ -50,6 +50,25 @@ DISM refuses to remove (15610 for packages that ship as part of Windows, 50 for
 access, 0x800F0805 when it is already gone) is reported as a warning and left in
 place; it never aborts the build. Updates can restore protection afterwards.
 
+Defender moves between builds. The group matches `Windows-Defender-Client-Package`,
+`Microsoft-Windows-Defender-Client-Package` and `Windows-Defender-Package` by prefix,
+and before it removes anything it writes what the image actually carries to the log:
+
+```
+Defender presence: packages=[...] payload=[...] security app=[...]
+```
+
+When a build carries no Defender client package at all, the group still applies its
+services, policies and app-file removal and reports the package step as skipped with
+that reason instead of failing.
+
+Two Custom-only groups go further: **Defender packages beyond the client** removes the
+group-policy, Application Guard inbox and Sense client packages, and **Delete the
+Defender engine files** deletes `Program Files\Windows Defender`, the engine binaries,
+its drivers and the Security Health payload. The second one is the closest equivalent of
+NTLite-style full removal: because the servicing baseline goes with it, Windows Update
+can no longer repair Defender, so treat the result as test-only.
+
 The presets are original-style, not command-for-command copies of the scripts.
 Tiny11 cleans superseded components without `/ResetBase`, preserving the
 ability to uninstall existing updates. Core does reset the base, retains

@@ -103,6 +103,12 @@ public sealed class OfflineRegistry : IOfflineRegistry
 
     private static void Set(RegistryKey root, string path, string name, object value, Action<string> log)
     {
+        // A service that this build does not carry cannot be disabled; creating the key would only invent one.
+        if (path.Contains(@"\Services\", StringComparison.OrdinalIgnoreCase) && root.OpenSubKey(path) is null)
+        {
+            log($"Service not in this image: {path} (left alone)");
+            return;
+        }
         try
         {
             WriteValue(root, path, name, value);
