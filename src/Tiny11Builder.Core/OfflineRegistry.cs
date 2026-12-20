@@ -99,23 +99,45 @@ public sealed class OfflineRegistry : IOfflineRegistry
             Set(system, value.Key, value.Name, value.Value, log);
     }
 
+    private const int AccessDenied = 5;
+
     private static void Set(RegistryKey root, string path, string name, object value, Action<string> log)
     {
         try
         {
-            using var key = OpenWriteKey(root, path);
-            var bytes = value is int number ? BitConverter.GetBytes(number) :
-                System.Text.Encoding.Unicode.GetBytes((string)value + "\0");
-            var type = value is int ? 4 : 1;
-            var code = RegSetValueEx(key.Handle, name, 0, type, bytes, bytes.Length);
-            if (code != 0) throw new Win32Exception(code, $"Cannot set offline registry value {path}\\{name}.");
-            if (!Equals(key.GetValue(name), value)) throw new IOException($"Offline registry verification failed: {path}\\{name}");
+            WriteValue(root, path, name, value);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == AccessDenied)
+        {
+            // Real images leave some keys owned by TrustedInstaller with Administrators read-only. Take the DACL for
+            // this one write and put it back, so the finished image keeps exactly the access rules it shipped with.
+            try
+            {
+                using var repair = SecurityOverride.Take(root, path, log);
+                WriteValue(root, path, name, value);
+            }
+            catch (Exception retry) when (retry is not OperationCanceledException)
+            {
+                log($"Warning: skipped {path}\\{name}. The image protects this key and it was left unchanged.");
+                return;
+            }
         }
         catch (UnauthorizedAccessException error)
         {
             throw new UnauthorizedAccessException($"Cannot write or verify offline registry value {root.Name}\\{path}\\{name}.", error);
         }
         log($"Policy written: {path}\\{name} = {value}");
+    }
+
+    private static void WriteValue(RegistryKey root, string path, string name, object value)
+    {
+        using var key = OpenWriteKey(root, path);
+        var bytes = value is int number ? BitConverter.GetBytes(number) :
+            System.Text.Encoding.Unicode.GetBytes((string)value + "\0");
+        var type = value is int ? 4 : 1;
+        var code = RegSetValueEx(key.Handle, name, 0, type, bytes, bytes.Length);
+        if (code != 0) throw new Win32Exception(code, $"Cannot set offline registry value {path}\\{name}.");
+        if (!Equals(key.GetValue(name), value)) throw new IOException($"Offline registry verification failed: {path}\\{name}");
     }
 
     internal static OfflineHive Load(string path, bool writable = true) => new(path, writable);
@@ -141,6 +163,82 @@ public sealed class OfflineRegistry : IOfflineRegistry
         }
         parent.DeleteSubKey(name, throwOnMissingSubKey: true);
     }
+
+    /// <summary>Grants one write access to a protected offline key and restores the image's own DACL afterwards.</summary>
+    private sealed class SecurityOverride : IDisposable
+    {
+        private const int Dacl = 4;
+        private const int WriteDac = 0x00040000;
+        private const int ReadControl = 0x00020000;
+        private const int InsufficientBuffer = 122;
+        private readonly RegistryKey key;
+        private readonly byte[] original;
+        private readonly Action<string> log;
+
+        private SecurityOverride(RegistryKey key, byte[] original, Action<string> log)
+        {
+            this.key = key;
+            this.original = original;
+            this.log = log;
+        }
+
+        public static SecurityOverride Take(RegistryKey root, string path, Action<string> log)
+        {
+            using var privileges = new ImageOperations.PrivilegeScope("SeRestorePrivilege", "SeTakeOwnershipPrivilege", "SeBackupPrivilege");
+            var segments = path.Split('\\');
+            for (var length = segments.Length; length > 0; length--)
+            {
+                var candidate = string.Join('\\', segments[..length]);
+                var code = RegOpenKeyEx(root.Handle, candidate, 0, WriteDac | ReadControl, out var handle);
+                if (code != 0)
+                {
+                    handle?.Dispose();
+                    continue;
+                }
+                var key = RegistryKey.FromHandle(handle);
+                try
+                {
+                    var original = ReadDacl(key);
+                    var open = new RawSecurityDescriptor("O:BAG:BAD:(A;OICI;KA;;;BA)(A;OICI;KA;;;SY)");
+                    var bytes = new byte[open.BinaryLength];
+                    open.GetBinaryForm(bytes, 0);
+                    var set = RegSetKeySecurity(key.Handle, Dacl, bytes);
+                    if (set != 0) throw new Win32Exception(set, $"Cannot take control of {candidate} for one write.");
+                    log($"Took the security descriptor of {candidate} for one write; the image's own rules are restored afterwards.");
+                    return new SecurityOverride(key, original, log);
+                }
+                catch
+                {
+                    key.Dispose();
+                    throw;
+                }
+            }
+            throw new Win32Exception(AccessDenied, $"Cannot open {path} with write-DAC access.");
+        }
+
+        public void Dispose()
+        {
+            var code = RegSetKeySecurity(key.Handle, Dacl, original);
+            if (code != 0) log($"Warning: the original security descriptor of {key.Name} could not be restored (error {code}).");
+            key.Dispose();
+        }
+
+        private static byte[] ReadDacl(RegistryKey key)
+        {
+            var size = 0;
+            var probe = RegGetKeySecurity(key.Handle, Dacl, null, ref size);
+            if (probe != InsufficientBuffer) throw new Win32Exception(probe, "Cannot read the security descriptor of an offline key.");
+            var buffer = new byte[size];
+            var code = RegGetKeySecurity(key.Handle, Dacl, buffer, ref size);
+            if (code != 0) throw new Win32Exception(code, "Cannot read the security descriptor of an offline key.");
+            return buffer;
+        }
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegOpenKeyExW")]
+    private static extern int RegOpenKeyEx(SafeRegistryHandle key, string subkey, int options, int desired, out SafeRegistryHandle result);
+    [DllImport("advapi32.dll")]
+    private static extern int RegGetKeySecurity(SafeRegistryHandle key, int info, byte[]? descriptor, ref int size);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegCreateKeyExW")]
     private static extern int RegCreateKeyEx(SafeRegistryHandle root, string subkey, int reserved,
