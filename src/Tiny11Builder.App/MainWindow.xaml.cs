@@ -1403,12 +1403,13 @@ public sealed partial class MainWindow : Window
 
     private IProgress<BuildProgress> BuildProgressReporter() => new UiProgress<BuildProgress>(progressUpdates.Enqueue);
 
-    // The taskbar button mirrors the page's overall progress, so every stage that has been left behind stays visible
-    // there. The stage name travels with it as the tooltip, which is all a minimized window has left to say.
+    // The taskbar button mirrors the current operation, not the whole build: it starts at zero with each stage and
+    // fills as that stage does. The stage name travels with it as the tooltip, which is all a minimized window has
+    // left to say. The page keeps the cumulative view in its own overall bar.
     private void UpdateTaskbar()
     {
         if (taskbar is null) return;
-        var percent = OverallBar.Value;
+        var percent = BuildBar.Value;
         var state = TaskbarProgressModel.StateFor(false, cancelRequested, BuildBar.IsIndeterminate);
         taskbar.Apply(percent, state, TaskbarProgressModel.Describe(CurrentStage.Text, percent));
     }
@@ -1416,7 +1417,7 @@ public sealed partial class MainWindow : Window
     private void MarkTaskbarFailed()
     {
         if (taskbar is null) return;
-        var percent = OverallBar.Value;
+        var percent = BuildBar.Value;
         taskbar.Apply(percent, TaskbarProgressState.Error, TaskbarProgressModel.Describe(CurrentStage.Text, percent));
     }
 
