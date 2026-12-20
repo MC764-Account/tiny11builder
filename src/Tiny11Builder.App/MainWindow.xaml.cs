@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Window
     private readonly LatestProgress<DownloadProgress> downloadUpdates = new();
     private Func<DownloadProgress, string>? downloadText;
     private readonly DispatcherTimer progressTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private TaskbarProgress? taskbar;
     private readonly Windows.UI.ViewManagement.AccessibilitySettings accessibility = new();
     private bool? appliedContrast;
     private NoticeAction noticeAction;
@@ -92,6 +93,9 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 900));
+        // The taskbar button carries the same overall progress as the page, so it stays readable when the window
+        // is minimized or covered by the image tools. Without a taskbar this is simply null.
+        taskbar = TaskbarProgress.Attach(this);
         AppWindow.Closing += (_, args) =>
         {
             if (!busy) return;
@@ -109,7 +113,7 @@ public sealed partial class MainWindow : Window
         // high contrast is re-read whenever the theme changes or the window is activated.
         Root.ActualThemeChanged += (_, _) => ApplyContrast();
         Activated += (_, _) => ApplyContrast();
-        Closed += (_, _) => progressTimer.Stop();
+        Closed += (_, _) => { progressTimer.Stop(); taskbar?.Dispose(); taskbar = null; };
         LatestDownloadDescription.Text = UiText.Format("Download.DefaultDescription", HostArchitecture.ToUpperInvariant(), CultureInfo.CurrentUICulture.NativeName);
         foreach (var choice in options) choice.PropertyChanged += (_, args) =>
         {
@@ -427,6 +431,11 @@ public sealed partial class MainWindow : Window
                 // and says so, instead of leaving the page half-started.
                 previousFocus = CurrentFocus();
                 progressTimer.Start();
+                // Only a build fills the taskbar button. A download or an inventory pass clears whatever the
+                // last build left, because it has no stages of its own to show.
+                if (kind is OperationKind.Build or OperationKind.Resume)
+                    taskbar?.Apply(0, TaskbarProgressState.Indeterminate, "");
+                else taskbar?.Apply(0, TaskbarProgressState.None, "");
                 Notice.IsOpen = false;
                 UpdateNavigation();
                 await action(operation.Token);
@@ -438,6 +447,7 @@ public sealed partial class MainWindow : Window
             {
                 var outcome = Describe(kind, error);
                 operation.Record(OperationEnd.From(outcome));
+                MarkTaskbarFailed();
                 try
                 {
                     ShowStopped(kind, outcome);
@@ -1010,6 +1020,7 @@ public sealed partial class MainWindow : Window
         {
             BuildHeading.Text = UiText.FromEnglish("ISO created");
             CurrentStage.Text = UiText.Get("Progress.Complete");
+            taskbar?.Apply(100, TaskbarProgressState.Normal, TaskbarProgressModel.Describe(CurrentStage.Text, 100));
             OverallStep.Text = UiText.FromEnglish("All stages done");
             RenderResultMetrics(built, resultResumed, resultTurbo, resultUpdateCount);
         }
@@ -1392,6 +1403,23 @@ public sealed partial class MainWindow : Window
 
     private IProgress<BuildProgress> BuildProgressReporter() => new UiProgress<BuildProgress>(progressUpdates.Enqueue);
 
+    // The taskbar button mirrors the page's overall progress, so every stage that has been left behind stays visible
+    // there. The stage name travels with it as the tooltip, which is all a minimized window has left to say.
+    private void UpdateTaskbar()
+    {
+        if (taskbar is null) return;
+        var percent = OverallBar.Value;
+        var state = TaskbarProgressModel.StateFor(false, cancelRequested, BuildBar.IsIndeterminate);
+        taskbar.Apply(percent, state, TaskbarProgressModel.Describe(CurrentStage.Text, percent));
+    }
+
+    private void MarkTaskbarFailed()
+    {
+        if (taskbar is null) return;
+        var percent = OverallBar.Value;
+        taskbar.Apply(percent, TaskbarProgressState.Error, TaskbarProgressModel.Describe(CurrentStage.Text, percent));
+    }
+
     private void FlushBuildProgress(bool flushAll = false)
     {
         var clock = Stopwatch.StartNew();
@@ -1451,6 +1479,7 @@ public sealed partial class MainWindow : Window
         }
         if (running == OperationKind.Resume) board.MarkEarlierPhasesDone();
         if (applied || running == OperationKind.Resume) HistoryCount.Text = StageSummary.Describe(board);
+        if (applied) UpdateTaskbar();
         RefreshLog();
     }
 
