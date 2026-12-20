@@ -31,6 +31,13 @@ internal static class TaskbarProgressModel
         : indeterminate ? TaskbarProgressState.Indeterminate
         : TaskbarProgressState.Normal;
 
+    /// <summary>
+    /// The wizard before any build: the welcome page is the zero point and the steps after it share the rest evenly,
+    /// so the button shows how far along the session is even when nothing is being built yet.
+    /// </summary>
+    public static double StepPercent(int step, int steps) =>
+        steps <= 1 ? 0d : Math.Clamp(step, 0, steps - 1) * 100d / (steps - 1);
+
     /// <summary>The tooltip that keeps the stage name next to the progress when the window is minimized.</summary>
     public static string Describe(string stage, double percent) =>
         (string.IsNullOrWhiteSpace(stage) ? "" : stage + " — ") + $"{Math.Clamp(percent, 0d, 100d):0}%";

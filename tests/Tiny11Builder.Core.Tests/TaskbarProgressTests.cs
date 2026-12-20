@@ -5,6 +5,8 @@ namespace Tiny11Builder.Core.Tests;
 
 public sealed class TaskbarProgressTests
 {
+    private const int StepCount = 6;
+
     [Theory]
     [InlineData(0, 0ul)]
     [InlineData(1, 10ul)]
@@ -40,6 +42,23 @@ public sealed class TaskbarProgressTests
         Assert.Equal(TaskbarProgressState.Paused, TaskbarProgressModel.StateFor(false, true, true));
         Assert.Equal(TaskbarProgressState.Indeterminate, TaskbarProgressModel.StateFor(false, false, true));
         Assert.Equal(TaskbarProgressState.Normal, TaskbarProgressModel.StateFor(false, false, false));
+    }
+
+
+    [Theory]
+    [InlineData(0, 0d)]
+    [InlineData(1, 20d)]
+    [InlineData(3, 60d)]
+    [InlineData(5, 100d)]
+    public void Each_wizard_step_fills_a_fifth_of_the_button(int step, double percent) =>
+        Assert.Equal(percent, TaskbarProgressModel.StepPercent(step, StepCount), 3);
+
+    [Fact]
+    public void The_step_share_is_clamped_and_a_single_step_cannot_divide_by_zero()
+    {
+        Assert.Equal(100d, TaskbarProgressModel.StepPercent(9, StepCount), 3);
+        Assert.Equal(0d, TaskbarProgressModel.StepPercent(-2, StepCount), 3);
+        Assert.Equal(0d, TaskbarProgressModel.StepPercent(1, 1), 3);
     }
 
     [Fact]

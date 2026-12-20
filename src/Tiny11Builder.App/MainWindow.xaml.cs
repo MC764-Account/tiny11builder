@@ -232,6 +232,7 @@ public sealed partial class MainWindow : Window
         if (value == 4) UpdateReview();
         if (value == 5) UpdateBuildDescription(CreateRecipe());
         UpdateNavigation();
+        UpdateTaskbarForStep();
         // A step change can hide the control that had focus; keyboard users should not lose their place.
         DispatcherQueue.TryEnqueue(() => RestoreFocus(focused));
     }
@@ -471,6 +472,8 @@ public sealed partial class MainWindow : Window
         {
             // Nothing here may stop the run from settling, and nothing may escape unreported: each step is caught and
             // shown on the page, and the last one completes the signal that the cancel prompt is waiting on.
+            // Read before the run settles: the flag lives on the operation that is about to be cleared.
+            var cancelledRun = cancelRequested;
             try
             {
                 FlushBuildProgress(flushAll: true);
@@ -486,6 +489,9 @@ public sealed partial class MainWindow : Window
                 {
                     StopBuildActivity();
                     ClearWorking();
+                    // A cancelled build leaves no progress behind: a frozen percentage would look like work that
+                    // is still in flight. The button is cleared instead of being snapped to the step's share.
+                    if (cancelledRun) taskbar?.Apply(0, TaskbarProgressState.None, "");
                     UpdateNavigation();
                     // A cancel prompt that is still open keeps focus until it closes; it restores focus itself.
                     if (!modalOpen) RestoreFocus(previousFocus);
@@ -1412,6 +1418,25 @@ public sealed partial class MainWindow : Window
         var percent = BuildBar.Value;
         var state = TaskbarProgressModel.StateFor(false, cancelRequested, BuildBar.IsIndeterminate);
         taskbar.Apply(percent, state, TaskbarProgressModel.Describe(CurrentStage.Text, percent));
+    }
+
+    // Before a build starts the button carries the wizard itself: the welcome page is the zero point and each of the
+    // five steps after it fills a fifth, so the taskbar shows how far along the way to a build the session is.
+    private void UpdateTaskbarForStep()
+    {
+        if (taskbar is null) return;
+        var percent = TaskbarProgressModel.StepPercent(step, StepNavigation.StepCount);
+        var title = UiText.Get(step switch
+        {
+            0 => "Text.Welcome",
+            1 => "Text.WindowsImage",
+            2 => "Text.RemoveComponents",
+            3 => "Text.BuildSettings",
+            4 => "Text.Review",
+            _ => "Text.CreateImage"
+        });
+        taskbar.Apply(percent, percent <= 0 ? TaskbarProgressState.None : TaskbarProgressState.Normal,
+            percent <= 0 ? "" : TaskbarProgressModel.Describe(title, percent));
     }
 
     private void MarkTaskbarFailed()
