@@ -169,6 +169,8 @@ public sealed class HardeningGroupTests
             Assert.Contains(@"Windows\System32\MsMpEng.exe", presence.Files);
             Assert.True(presence.IsPresent);
             Assert.Contains("Windows-Defender-Client-Package", presence.Describe());
+            Assert.Contains("system32", presence.LayoutMatches);
+            Assert.Contains("layout=[system32]", presence.Describe());
 
             var empty = DefenderPresence.Probe(Path.Combine(root, "nowhere"), []);
             Assert.False(empty.IsPresent);
@@ -195,5 +197,9 @@ public sealed class HardeningGroupTests
         Assert.Equal(OptionKind.File, engine.Kind);
         Assert.True(NativePayloadOptions.IsSelected("defender-engine"));
         Assert.Contains(@"Program Files\Windows Defender", engine.Targets);
+        // One list must cover every Windows 11 layout from 21H2 through 26H2.
+        Assert.Contains(@"ProgramData\Microsoft\Windows Defender", engine.Targets);
+        Assert.Contains(@"Program Files (x86)\Windows Defender", engine.Targets);
+        Assert.Contains(@"Windows\System32\MsMpEng.exe", engine.Targets);
     }
 }

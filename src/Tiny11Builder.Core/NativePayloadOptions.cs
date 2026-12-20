@@ -11,11 +11,17 @@ internal static class NativePayloadOptions
         ["remove-speech-files"] = [@"Windows\Speech", @"Windows\Speech_OneCore", @"Windows\OCR"],
         ["remove-print-drivers"] = [],
         ["remove-extra-media"] = [@"Windows\Web", @"Windows\Media", @"Windows\Help", @"Windows\Cursors"],
+        // Defender moved its payload between builds. These are the locations Windows 11 21H2 through 26H2 have used:
+        // System32 (early builds), Program Files\Windows Defender (22H2 onward) and the live platform and definitions
+        // under ProgramData (22H2 onward). Missing targets are skipped, so one list serves every build.
         ["defender-engine"] =
         [
             @"Program Files\Windows Defender", @"Program Files\Windows Defender Advanced Threat Protection",
-            @"Windows\System32\SecurityHealth", @"Windows\System32\MsMpEng.exe",
-            @"Windows\System32\MpDefenderCoreService.exe", @"Windows\System32\SecurityHealthService.exe",
+            @"Program Files (x86)\Windows Defender", @"ProgramData\Microsoft\Windows Defender",
+            @"Windows\System32\SecurityHealth", @"Windows\System32\SecurityHealthService.exe",
+            @"Windows\System32\SecurityHealthSystray.exe", @"Windows\System32\MsMpEng.exe",
+            @"Windows\System32\MpDefenderCoreService.exe", @"Windows\System32\MpSvc.dll",
+            @"Windows\System32\MpClient.dll", @"Windows\System32\MpOAV.dll",
             @"Windows\System32\drivers\WdFilter.sys", @"Windows\System32\drivers\WdNisDrv.sys",
             @"Windows\System32\drivers\WdBoot.sys", @"Windows\System32\drivers\WdDevFlt.sys"
         ]

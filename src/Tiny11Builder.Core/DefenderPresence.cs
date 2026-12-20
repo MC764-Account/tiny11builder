@@ -13,14 +13,29 @@ public sealed record DefenderPresence(
     [
         @"Windows\System32\MsMpEng.exe",
         @"Windows\System32\MpDefenderCoreService.exe",
+        @"Windows\System32\MpSvc.dll",
         @"Windows\System32\SecurityHealthService.exe",
+        @"Windows\System32\SecurityHealthSystray.exe",
         @"Windows\System32\drivers\WdFilter.sys",
         @"Windows\System32\SecurityHealth",
         @"Program Files\Windows Defender",
         @"Program Files\Windows Defender Advanced Threat Protection",
+        @"Program Files (x86)\Windows Defender",
+        @"ProgramData\Microsoft\Windows Defender",
+    ];
+
+    /// <summary>Which of the layouts Windows 11 21H2 through 26H2 use the image actually carries.</summary>
+    private static readonly (string Name, string Relative)[] Layouts =
+    [
+        ("platform", @"ProgramData\Microsoft\Windows Defender\Platform"),
+        ("program-files", @"Program Files\Windows Defender"),
+        ("system32", @"Windows\System32\MsMpEng.exe"),
     ];
 
     public bool IsPresent => Packages.Count > 0 || Files.Count > 0 || AppDirectories.Count > 0;
+
+    /// <summary>The layouts this image matches, so a build that moves Defender again shows up as an unexpected list.</summary>
+    public IReadOnlyList<string> LayoutMatches { get; init; } = [];
 
     public static DefenderPresence Probe(string mount, IEnumerable<ImageInventoryItem> inventory)
     {
@@ -44,11 +59,16 @@ public sealed record DefenderPresence(
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToArray()
             : [];
-        return new(packages, files, directories);
+        var layouts = Layouts
+            .Where(item => Directory.Exists(Path.Combine(mount, item.Relative)) || File.Exists(Path.Combine(mount, item.Relative)))
+            .Select(item => item.Name)
+            .ToArray();
+        return new(packages, files, directories) { LayoutMatches = layouts };
     }
 
     public string Describe() =>
-        $"Defender presence: packages=[{Join(Packages)}] payload=[{Join(Files)}] security app=[{Join(AppDirectories)}]";
+        $"Defender presence: packages=[{Join(Packages)}] payload=[{Join(Files)}] security app=[{Join(AppDirectories)}] " +
+        $"layout=[{Join(LayoutMatches)}]";
 
     private static string Join(IReadOnlyList<string> values) => values.Count == 0 ? "none" : string.Join(", ", values);
 }
