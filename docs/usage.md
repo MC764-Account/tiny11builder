@@ -17,21 +17,19 @@ unchanged below for compatibility.
 
 | Mode | Behavior |
 | --- | --- |
-| Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings, plus the clean-taskbar, recent-items, privacy-lockdown and policy-based update groups. Update services, Defender, WinRE, Store and shared runtimes are kept, so those policies can be reverted. Choose Custom to edit removals or to add the Defender and Windows Security group. |
+| Tiny11 | The fixed original-style removal set: bundled apps, Edge/WebView2 and OneDrive binaries, hardware-check settings, reserved-storage and automatic-encryption settings, plus the policy-based update group. Update services, Defender, WinRE, Store and shared runtimes are kept, so those policies can be reverted. Choose Custom to edit removals or to add the Defender and Windows Security group. |
 | Tiny11 Core | Applies changes before resetting the component base. Keeps common-controls/GDI+/CRT/servicing files, deletes other WinSxS component folders, removes WinRE and disables Windows Update. Defender is untouched unless you select its group. These changes cannot be reversed. Use only for test VMs. |
 | Custom | Starts with no removals selected. Choose individual removal groups or list preinstalled apps, protected system apps, optional features, language capabilities, CBS packages, services, drivers and WinSxS component folders. Features and services also offer disable-only. Core's irreversible removals are a separate, unchecked option with the same warning and acknowledgement. |
 
 ### Hardening groups
 
-Both presets select the four policy-only groups below. Nothing is deleted for
+Both presets select the policy-only group below. Nothing is deleted for
 them: each one writes Group Policy or offline-registry values, so a later
 change of the same setting restores the previous behaviour.
 
 | Group | What it changes |
 | --- | --- |
 | Clean taskbar | Hides the taskbar search box and the Task View button in the default profile and in every profile the image already carries, so new users inherit the same layout. |
-| Recent items and suggestions off | Clears the File Explorer privacy switches, the Start recent-apps/files/tips switches and the account-based recommendation switches, hides the navigation pane's Home and Gallery entries by pinning their class registrations out of the namespace tree, hides the Settings home page, and opens File Explorer at This PC. |
-| Privacy lockdown | Sends no diagnostic data and turns off error reporting, activity history, advertising ID, input personalization, app-launch tracking, speech-model downloads, website access to the language list, device search history, cloud search and the Settings suggestion switches. Location, camera and microphone permissions are left alone. Every value is one that these pages still honor on 24H2 and later. |
 | Disable updates | Group Policy only: no automatic updates, no access to any Windows Update feature (including Settings pages), and no Store app auto-updates, including the legacy Windows 8 value. Update services and files stay intact. |
 
 Every value above is one that Windows 11 22H2 through 25H2 still reads, including
@@ -477,8 +475,7 @@ Insider page; the app does not handle your credentials.
 
 **Policies are build/edition dependent.** Successful offline registry writes are
 verified, but that does not prove that Home, Pro, Enterprise or a future build
-honors every policy. The `privacy` group keeps required diagnostics; the
-`privacy-lockdown` group sends none.
+honors every policy. The `privacy` group keeps required diagnostics.
 Windows feature updates can restore apps and settings. Local-account and
 hardware-check settings are best effort, not guaranteed bypasses on new builds.
 No modification bypasses Windows licensing or activation.

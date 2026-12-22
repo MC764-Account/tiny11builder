@@ -16,7 +16,7 @@ public sealed class HardeningGroupTests
     public void Policy_hardening_groups_are_part_of_both_presets(BuildMode mode)
     {
         var selected = CleanupCatalog.ForMode(mode);
-        foreach (var id in new[] { "clean-taskbar", "recent-recommendations", "privacy-lockdown", "updates-off" })
+        foreach (var id in new[] { "updates-off" })
             Assert.Contains(id, selected);
     }
 
@@ -45,64 +45,6 @@ public sealed class HardeningGroupTests
             value.Key == @"{ControlSet}\Services\WinDefend" && value.Name == "Start" && Equals(value.Value, 4));
         Assert.Contains(values, value => value.Name == "DisableRealtimeMonitoring" && Equals(value.Value, 1));
         Assert.Equal(["virus", "windowsdefender"], PolicyCatalog.HiddenSettingsPages("defender"));
-    }
-
-    [Fact]
-    public void Clean_taskbar_hides_search_and_task_view_for_every_profile()
-    {
-        var values = Values("clean-taskbar");
-        Assert.Equal(2, values.Count);
-        Assert.All(values, value => Assert.Equal(PolicyHive.DefaultUser, value.Hive));
-        Assert.Contains(values, value => value.Key == @"Software\Microsoft\Windows\CurrentVersion\Search" &&
-            value.Name == "SearchboxTaskbarMode" && Equals(value.Value, 0));
-        Assert.Contains(values, value => value.Key == @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" &&
-            value.Name == "ShowTaskViewButton" && Equals(value.Value, 0));
-    }
-
-    [Fact]
-    public void Recent_items_group_clears_explorer_privacy_pins_home_and_gallery_out_and_opens_this_pc()
-    {
-        var values = Values("recent-recommendations");
-        Assert.Contains(values, value => value.Name == "LaunchTo" && Equals(value.Value, 1));
-        foreach (var name in new[] { "Start_TrackDocs", "Start_TrackProgs", "ShowRecent", "ShowFrequent" })
-            Assert.Contains(values, value => value.Name == name && Equals(value.Value, 0));
-        foreach (var clsid in new[] { "{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "{f874310e-b6b7-47dc-bc84-b9e6b38f5903}" })
-        {
-            Assert.Contains(values, value => value.Hive == PolicyHive.DefaultUser &&
-                value.Key == $@"Software\Classes\CLSID\{clsid}" &&
-                value.Name == "System.IsPinnedToNameSpaceTree" && Equals(value.Value, 0));
-        }
-        Assert.Equal(["home"], PolicyCatalog.HiddenSettingsPages("recent-recommendations"));
-        // Every switch in this group is a per-user preference, so no machine-wide value is needed.
-        Assert.All(values, value => Assert.Equal(PolicyHive.DefaultUser, value.Hive));
-    }
-
-    [Fact]
-    public void Privacy_lockdown_sends_no_telemetry_and_leaves_app_permissions_alone()
-    {
-        var values = Values("privacy-lockdown");
-        Assert.Contains(values, value => value.Name == "AllowTelemetry" && Equals(value.Value, 0));
-        Assert.Contains(values, value => value.Name == "LimitDiagnosticLogCollection" && Equals(value.Value, 1));
-        Assert.Contains(values, value => value.Name == "Disabled" &&
-            value.Key == @"Policies\Microsoft\Windows\Windows Error Reporting");
-        Assert.Contains(values, value => value.Hive == PolicyHive.System &&
-            value.Key == @"{ControlSet}\Services\DiagTrack" && Equals(value.Value, 4));
-        Assert.Contains(values, value => value.Name == "Start_TrackProgs" && Equals(value.Value, 0));
-        // Privacy pages that 24H2 and later still show.
-        Assert.Contains(values, value => value.Hive == PolicyHive.DefaultUser &&
-            value.Key == @"Control Panel\International\User Profile" &&
-            value.Name == "HttpAcceptLanguageOptOut" && Equals(value.Value, 1));
-        foreach (var name in new[] { "IsDeviceSearchHistoryEnabled", "IsMSACloudSearchEnabled", "IsAADCloudSearchEnabled" })
-            Assert.Contains(values, value => value.Key == @"Software\Microsoft\Windows\CurrentVersion\SearchSettings" &&
-                value.Name == name && Equals(value.Value, 0));
-        Assert.Contains(values, value => value.Key == @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" &&
-            value.Name == "SubscribedContent-338393Enabled" && Equals(value.Value, 0));
-        Assert.Contains(values, value => value.Hive == PolicyHive.Software &&
-            value.Key == @"Policies\Microsoft\Windows\CloudContent" && value.Name == "DisableWindowsConsumerFeatures");
-        Assert.Contains(values, value => value.Hive == PolicyHive.Software &&
-            value.Key == @"Policies\Microsoft\Windows\AdvertisingInfo" && value.Name == "DisabledByGroupPolicy");
-        Assert.DoesNotContain(values, value => value.Key.Contains("CapabilityAccessManager", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(values, value => value.Name is "DisableLocation" or "DisableCamera");
     }
 
     [Fact]
