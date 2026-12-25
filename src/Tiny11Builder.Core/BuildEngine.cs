@@ -193,6 +193,7 @@ public sealed partial class BuildEngine
                 ("Component cleanup", "Clean superseded component files"), (".NET 3.5", "Include .NET Framework 3.5"),
                 ("Windows settings", "Apply Windows settings"), ("Advanced payloads", "Remove selected payload files"),
                 ("Core pruning", "Trim Core component payloads"), ("Redundant data", "Remove redundant offline data"),
+                ("Relay", "Keep the image mounted for another tool"),
                 ("Commit", "Save image changes"),
                 ("Setup image", "Apply Windows Setup settings"), ("Compress", "Compress the final image"),
                 ("Create ISO", "Create bootable ISO"), ("Verify output", "Verify and publish the ISO")
@@ -206,6 +207,7 @@ public sealed partial class BuildEngine
                 "Core pruning" => recipe.Flavor == BuildFlavor.Core,
                 "Redundant data" => recipe.RemoveRedundantData,
                 "Setup image" => SetupInstaller.RequiresBootEdit(recipe),
+                "Relay" => recipe.RelayAfterChanges,
                 _ => true
             })) tracking.Plan("stage:" + name, name, title);
             Log($"Target: {image.Summary}. Source media is never modified.");
@@ -501,6 +503,30 @@ public sealed partial class BuildEngine
                 session.Cleanup = imageOperations.CleanRedundantData(mount, Log, token);
                 foreach (var item in session.Cleanup.Where(item => item.State == BuildOperationState.Skipped))
                     tracking.Skip("cleanup:" + item.Path, "Redundant data", $"Clean {item.Path}", item.Detail);
+            }
+            if (recipe.RelayAfterChanges)
+            {
+                // Saved, not closed: /Commit-Wim writes the changes into the working image and leaves it mounted,
+                // so another tool (an image editor, an offline registry load) works on the very files just produced.
+                Stage("Relay", "Saving the changes and keeping the image mounted for another tool.");
+                await dism.RunAsync(token, "/Commit-Wim", $"/MountDir:{mount}").ConfigureAwait(false);
+                var relayNote = Path.Combine(job.Directory, "relay.txt");
+                Log($"Relay: changes saved, image still mounted at {mount}. Working image: {workingWim}.");
+                try
+                {
+                    File.WriteAllText(relayNote, $"Mounted image: {mount}{Environment.NewLine}Working image: {workingWim}" +
+                        $"{Environment.NewLine}Saved with DISM /Commit-Wim. Finish in your other tool, then continue the build.");
+                }
+                catch (Exception note) { session.Warn($"The relay note could not be written: {note.Message}"); }
+                await tracking.RunAsync("relay:wait", "Relay", "Wait for the other tool to finish with the mounted image",
+                    async () =>
+                    {
+                        if (await host.RelayAsync(new RelayRequest(mount, workingWim, job.Directory), token).ConfigureAwait(false)
+                            == RelayDecision.Cancel)
+                            throw new OperationCanceledException(
+                                "The relay was cancelled before the image was compressed. The working files are kept.");
+                    }).ConfigureAwait(false);
+                Log("Relay complete: re-reading the mount and committing everything the other tool changed.");
             }
             Stage("Commit", "Committing the modified working image.");
             await dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{mount}", "/Commit", "/CheckIntegrity").ConfigureAwait(false);

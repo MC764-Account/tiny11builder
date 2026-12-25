@@ -116,6 +116,37 @@ public sealed class BuildEngineTests
     }
 
     [Fact]
+    public async Task Relay_saves_the_image_and_waits_before_commit_and_compression()
+    {
+        using var fixture = new BuildFixture();
+        var host = new FakeRelayHost();
+        var engine = new BuildEngine(fixture.Runner, new FakeMediaFactory(), fixture.Registry, fixture.Operations, host);
+        var result = await engine.BuildAsync(fixture.Recipe with { RelayAfterChanges = true }, null, CancellationToken.None);
+        Assert.Equal(RelayDecision.Continue, host.Decision);
+        Assert.Equal(1, host.Calls);
+        Assert.Equal(Path.Combine(result.WorkDirectory, "mount"), host.LastRequest!.MountDirectory);
+        Assert.True(host.NoteExisted);
+        var save = fixture.Runner.Calls.FindIndex(c => c.Contains("/Commit-Wim"));
+        var commit = fixture.Runner.Calls.FindIndex(c => c.Contains("/Unmount-Image") && c.Contains("/Commit"));
+        Assert.True(save >= 0 && commit > save);
+    }
+
+    [Fact]
+    public async Task Relay_cancel_stops_the_build_before_compression()
+    {
+        using var fixture = new BuildFixture();
+        var host = new FakeRelayHost { Decision = RelayDecision.Cancel };
+        var engine = new BuildEngine(fixture.Runner, new FakeMediaFactory(), fixture.Registry, fixture.Operations, host);
+        var failure = await Assert.ThrowsAsync<BuildFailureException>(() =>
+            engine.BuildAsync(fixture.Recipe with { RelayAfterChanges = true }, null, CancellationToken.None));
+        Assert.True(failure.IsCancellation);
+        Assert.Equal(1, host.Calls);
+        Assert.False(File.Exists(fixture.Recipe.OutputPath));
+        Assert.DoesNotContain(fixture.Runner.Calls, c => c.Contains("/Compress-Image"));
+        Assert.Contains(fixture.Runner.Calls, c => c.Contains("/Discard"));
+    }
+
+    [Fact]
     public async Task Recipe_round_trip_preserves_exact_choices()
     {
         using var fixture = new BuildFixture();
@@ -372,6 +403,23 @@ internal sealed class FakeHost : IBuildHost
     public void ValidateTools(BuildRecipe recipe) { }
     public void ValidateImage(BuildRecipe recipe, WindowsImage image) => image.Validate();
 }
+internal sealed class FakeRelayHost : IBuildHost
+{
+    public RelayDecision Decision { get; set; } = RelayDecision.Continue;
+    public int Calls { get; private set; }
+    public RelayRequest? LastRequest { get; private set; }
+    public bool NoteExisted { get; private set; }
+    public void ValidateTools(BuildRecipe recipe) { }
+    public void ValidateImage(BuildRecipe recipe, WindowsImage image) => image.Validate();
+    public Task<RelayDecision> RelayAsync(RelayRequest request, CancellationToken token)
+    {
+        Calls++;
+        LastRequest = request;
+        NoteExisted = File.Exists(Path.Combine(request.JobDirectory, "relay.txt"));
+        return Task.FromResult(Decision);
+    }
+}
+
 internal sealed class FakeRegistry : IOfflineRegistry
 {
     public BuildRecipe? LastRecipe { get; private set; }

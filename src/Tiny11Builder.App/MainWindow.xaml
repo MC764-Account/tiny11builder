@@ -477,6 +477,17 @@
                                     <ToggleSwitch x:Name="KeepFilesCheck" Grid.Column="2" OffContent="Off" OnContent="On" AutomationProperties.Name="Keep working files" local:Translation.Properties="OffContent=Common.Off;OnContent=Common.On;AutomationProperties.Name=Text.KeepWorkingFiles"/>
                                 </Grid>
                             </Border>
+                            <Border Style="{StaticResource Card}">
+                                <Grid ColumnSpacing="20">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8AB;" FontSize="36" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                    <StackPanel Grid.Column="1" Spacing="6">
+                                        <TextBlock Text="Relay" FontSize="18" FontWeight="SemiBold" local:Translation.Properties="Text=Text.Relay"/>
+                                        <TextBlock Text="Save the changes and keep the image mounted, so another tool can continue the work before the image is compressed." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.SaveTheChangesAndKeepTheImageMounted"/>
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="RelayCheck" Grid.Column="2" OffContent="Off" OnContent="On" AutomationProperties.Name="Relay" local:Translation.Properties="OffContent=Common.Off;OnContent=Common.On;AutomationProperties.Name=Text.Relay"/>
+                                </Grid>
+                            </Border>
                             <TextBlock x:Name="ToolStatus" Text="Image and ISO tools are prepared automatically." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.ImageAndISOToolsArePreparedAutomatically"/>
                         </StackPanel>
                         <StackPanel x:Name="ReviewPanel" Visibility="Collapsed" Spacing="20">

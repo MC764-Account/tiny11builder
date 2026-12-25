@@ -2,6 +2,12 @@ using System.Runtime.Versioning;
 
 namespace Tiny11Builder.Core;
 
+/// <summary>What a paused build offers an external tool: the mounted image, and the WIM it was mounted from.</summary>
+public sealed record RelayRequest(string MountDirectory, string WorkingImagePath, string JobDirectory);
+
+/// <summary>Whether the user finished the hand-off or stopped the build at the relay point.</summary>
+public enum RelayDecision { Continue, Cancel }
+
 public interface IBuildHost
 {
     void ValidateTools(BuildRecipe recipe);
@@ -13,6 +19,14 @@ public interface IBuildHost
     /// overrides it so a resume is not held to the free-space bar of a brand-new build.
     /// </summary>
     void ValidateResume(BuildRecipe recipe, WindowsImage image, long requiredWorkspaceBytes) => ValidateImage(recipe, image);
+
+    /// <summary>
+    /// Called after the changes are saved into the working image while it stays mounted, so another tool can keep
+    /// working on the same files. Cancelling stops the build before the image is compressed. A host with no user
+    /// interface, and every test double, keeps going.
+    /// </summary>
+    Task<RelayDecision> RelayAsync(RelayRequest request, CancellationToken token) =>
+        Task.FromResult(RelayDecision.Continue);
 }
 
 [SupportedOSPlatform("windows")]

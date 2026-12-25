@@ -18,8 +18,8 @@ namespace Tiny11Builder.App;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly BuildEngine engine = new(new ProcessRunner(), new MediaSourceFactory(),
-        new OfflineRegistry(), new ImageOperations(), new BuildHost());
+    // Assigned in the constructor: the engine asks this window to run the relay prompt.
+    private readonly BuildEngine engine;
     private readonly List<OptionChoice> options = CleanupCatalog.Options.Select(o => new OptionChoice(o)).ToList();
     private List<InventoryChoice> inventory = [];
     private ExpertAction[] pendingActions = [];
@@ -87,6 +87,8 @@ public sealed partial class MainWindow : Window
         { languageProblem = error.Message; }
         UiText.Select(languageCatalogs.Resolve(languagePreference, CultureInfo.CurrentUICulture));
         InitializeComponent();
+        engine = new(new ProcessRunner(), new MediaSourceFactory(), new OfflineRegistry(), new ImageOperations(),
+            new RelayHost(this));
         Root.Language = UiText.Current.Info.Id;
         SetLanguageChoices();
         UpdatePackagesList.ItemsSource = updatePackages.Items;
@@ -410,6 +412,7 @@ public sealed partial class MainWindow : Window
         Compression = (Compression)CompressionChoice.SelectedIndex,
         CompactInstallation = CompactCheck.IsOn, EnableNetFx3 = NetFxCheck.IsOn,
         PreferLocalAccount = LocalAccountCheck.IsOn, KeepWorkingFiles = KeepFilesCheck.IsOn,
+        RelayAfterChanges = RelayCheck.IsOn,
         TurboMode = TurboCheck.IsOn, RemoveRedundantData = RedundantDataCheck.IsOn,
         OmitNetFx3SetupPayload = OmitSetupCheck.IsOn,
         UpdatePackages = updatePackages.Paths,
@@ -681,6 +684,73 @@ public sealed partial class MainWindow : Window
         {
             modalOpen = false;
             RestoreFocus(previousFocus);
+        }
+    }
+
+    // The engine saves the image and stops here with it still mounted. This prompt is the only way past the relay:
+    // 继续 commits and goes on to compress and publish, 取消构建 stops before any ISO is written. It cannot be dismissed,
+    // because a stray Escape would otherwise abandon a build that is deliberately waiting for the user.
+    internal Task<RelayDecision> WaitForRelayAsync(RelayRequest request, CancellationToken token)
+    {
+        var decided = new TaskCompletionSource<RelayDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Root.XamlRoot is null || !DispatcherQueue.TryEnqueue(() => ShowRelayPrompt(request, token, decided)))
+            decided.TrySetResult(RelayDecision.Cancel);
+        return decided.Task;
+    }
+
+    private async void ShowRelayPrompt(RelayRequest request, CancellationToken token, TaskCompletionSource<RelayDecision> decided)
+    {
+        var previousFocus = CurrentFocus();
+        var wasModal = modalOpen;
+        modalOpen = true;
+        var answer = RelayDecision.Cancel;
+        try
+        {
+            var body = new TextBlock
+            {
+                Text = UiText.Format("Relay.Body", request.MountDirectory, request.WorkingImagePath),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true
+            };
+            var prompt = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot, RequestedTheme = DialogTheme(),
+                Title = UiText.Get("Relay.Title"), Content = body,
+                PrimaryButtonText = UiText.Get("Relay.Continue"),
+                CloseButtonText = UiText.Get("Relay.CancelBuild"),
+                DefaultButton = ContentDialogButton.Primary,
+                CloseButtonStyle = (Style)Application.Current.Resources["CriticalButtonStyle"]
+            };
+            // Nothing but the two buttons may close it. A cancel sent from elsewhere dismisses it explicitly.
+            var chosen = false;
+            var dismissing = false;
+            prompt.PrimaryButtonClick += (_, _) => chosen = true;
+            prompt.CloseButtonClick += (_, _) => chosen = true;
+            prompt.Closing += (_, args) => { if (!chosen && !dismissing) args.Cancel = true; };
+            using var registration = token.Register(() => DispatcherQueue.TryEnqueue(() =>
+            {
+                dismissing = true;
+                answer = RelayDecision.Cancel;
+                try { prompt.Hide(); }
+                catch (Exception) { /* the prompt is already gone; the decision below still stops the build */ }
+            }));
+            UpdateNavigation();
+            var choice = await prompt.ShowAsync();
+            answer = choice == ContentDialogResult.Primary ? RelayDecision.Continue : RelayDecision.Cancel;
+        }
+        catch (Exception error)
+        {
+            // No prompt, no hand-off: the build stops before compression rather than waiting forever.
+            ReportUiFailure("The relay prompt could not be shown, so the build stops before compression.", error);
+            answer = RelayDecision.Cancel;
+        }
+        finally
+        {
+            modalOpen = wasModal;
+            try { UpdateNavigation(); }
+            catch (Exception error) { ReportUiFailure("The page could not be reset after the relay prompt.", error); }
+            RestoreFocus(previousFocus);
+            decided.TrySetResult(answer);
         }
     }
 
@@ -1275,6 +1345,7 @@ public sealed partial class MainWindow : Window
             UiText.Get(recipe.EnableNetFx3 ? "Common.Included" : "Common.NotIncluded"),
             UiText.Get(recipe.PreferLocalAccount ? "Common.Preferred" : "Common.Default"),
             UiText.Get(recipe.KeepWorkingFiles ? "Common.Keep" : "Common.CleanAfterBuild")) +
+            (recipe.RelayAfterChanges ? "\n" + UiText.Get("Review.RelayOn") : "") +
             (SetupLabels.Legacy(recipe) is { } legacy ? "\n" + legacy : "") + "\n\n" + UpdatePackagesSummary(recipe) +
             "\n" + CustomMediaSummary(recipe);
     }
@@ -1797,6 +1868,7 @@ public sealed partial class MainWindow : Window
         NetFxCheck.IsOn = recipe.EnableNetFx3;
         LocalAccountCheck.IsOn = recipe.PreferLocalAccount;
         KeepFilesCheck.IsOn = recipe.KeepWorkingFiles;
+        RelayCheck.IsOn = recipe.RelayAfterChanges;
         TurboCheck.IsOn = recipe.TurboMode;
         RedundantDataCheck.IsOn = recipe.RemoveRedundantData;
         OmitSetupCheck.IsOn = recipe.OmitNetFx3SetupPayload;

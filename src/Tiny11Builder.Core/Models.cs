@@ -76,6 +76,8 @@ public sealed record BuildRecipe
     public bool CompactInstallation { get; init; } = true;
     public bool PreferLocalAccount { get; init; }
     public bool KeepWorkingFiles { get; init; }
+    // Save the changes but keep the image mounted, so another tool can finish the job before compression.
+    public bool RelayAfterChanges { get; init; }
     public bool TurboMode { get; init; }
     public bool RemoveRedundantData { get; init; }
     public bool OmitNetFx3SetupPayload { get; init; }
