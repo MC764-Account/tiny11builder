@@ -502,7 +502,6 @@
     "Text.TheDownloadDidNotComplete": "下载未完成。",
     "Text.RecoveryDidNotComplete": "工作区恢复未完成。",
     "Text.TheAppCouldNotRestartAsAdministrator": "应用无法以管理员权限重新启动。",
-    "Text.NoFurtherDetailsWereReported": "未提供更多详细信息。",
     "Text.ThisBuildHasNoSavedProgressToResumeIt": "此构建没有可恢复的已保存进度。它可能由尚不支持保存进度的旧版本启动，或在映像保存前就已停止，因此无法继续。未进行任何更改，日志和文件均已保留。",
     "Text.ThatIsNotAValidJobFilePath": "作业文件路径无效。",
     "Text.ChooseTheJobJsonFileInsideTheBuildS": "请选择构建作业 tiny11-… 文件夹内的 job.json。",

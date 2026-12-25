@@ -502,7 +502,6 @@
     "Text.TheDownloadDidNotComplete": "The download did not complete.",
     "Text.RecoveryDidNotComplete": "Recovery did not complete.",
     "Text.TheAppCouldNotRestartAsAdministrator": "The app could not restart as administrator.",
-    "Text.NoFurtherDetailsWereReported": "No further details were reported.",
     "Text.ThisBuildHasNoSavedProgressToResumeIt": "This build has no saved progress to resume. It was started before progress was saved, or it stopped before its image was saved, so it can't be continued. Nothing was changed, and its logs and files are kept.",
     "Text.ThatIsNotAValidJobFilePath": "That is not a valid job file path.",
     "Text.ChooseTheJobJsonFileInsideTheBuildS": "Choose the job.json file inside the build's tiny11-… folder.",

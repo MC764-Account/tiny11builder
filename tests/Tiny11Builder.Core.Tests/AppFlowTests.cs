@@ -120,7 +120,8 @@ public sealed class AppFlowTests
         Assert.EndsWith("…", summary);
         Assert.Equal("Done", ErrorText.Summary("[=====59.0%====]\nDone"));
         Assert.Equal("", ErrorText.Summary("  \n "));
-        Assert.Equal("No further details were reported.", ErrorText.Reason(new Exception("")));
+        // An exception with no text of its own still has to name itself in the notice.
+        Assert.StartsWith("Exception (0x", ErrorText.Reason(new Exception("")));
         Assert.Equal("ab…", ErrorText.Clip("abcdefghij", 3));
         Assert.Equal("short", ErrorText.Clip("short", 10));
     }
