@@ -116,8 +116,12 @@ internal static class ErrorText
     // The message of the underlying cause, without wrapper text, stack frames or tool banners.
     public static string Reason(Exception error)
     {
-        var summary = Summary(Primary(error).Message);
-        return summary.Length > 0 ? summary : UiText.FromEnglish("No further details were reported.");
+        var primary = Primary(error);
+        var summary = Summary(primary.Message);
+        if (summary.Length > 0) return summary;
+        // A bare COM or framework exception has no text of its own; its type and HRESULT are all there is,
+        // and saying so beats a notice that leaves the reader with nothing to act on.
+        return $"{primary.GetType().Name} (0x{primary.HResult:X8})";
     }
 
     public static string Summary(string? text, int limit = NoticeLimit)

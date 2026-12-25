@@ -20,6 +20,8 @@ public sealed partial class MainWindow : Window
 {
     // Assigned in the constructor: the engine asks this window to run the relay prompt.
     private readonly BuildEngine engine;
+    // Captured on the UI thread: TryEnqueue is safe from any thread, the Window property is not.
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue uiQueue;
     private readonly List<OptionChoice> options = CleanupCatalog.Options.Select(o => new OptionChoice(o)).ToList();
     private List<InventoryChoice> inventory = [];
     private ExpertAction[] pendingActions = [];
@@ -87,6 +89,7 @@ public sealed partial class MainWindow : Window
         { languageProblem = error.Message; }
         UiText.Select(languageCatalogs.Resolve(languagePreference, CultureInfo.CurrentUICulture));
         InitializeComponent();
+        uiQueue = DispatcherQueue;
         engine = new(new ProcessRunner(), new MediaSourceFactory(), new OfflineRegistry(), new ImageOperations(),
             new RelayHost(this));
         Root.Language = UiText.Current.Info.Id;
@@ -693,7 +696,9 @@ public sealed partial class MainWindow : Window
     internal Task<RelayDecision> WaitForRelayAsync(RelayRequest request, CancellationToken token)
     {
         var decided = new TaskCompletionSource<RelayDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (Root.XamlRoot is null || !DispatcherQueue.TryEnqueue(() => ShowRelayPrompt(request, token, decided)))
+        // Called on the engine's worker thread: nothing here may touch the window, not even XamlRoot,
+        // which is apartment-bound and throws 0x8001010E when read from anywhere but the UI thread.
+        if (!uiQueue.TryEnqueue(() => ShowRelayPrompt(request, token, decided)))
             decided.TrySetResult(RelayDecision.Cancel);
         return decided.Task;
     }
@@ -706,6 +711,7 @@ public sealed partial class MainWindow : Window
         var answer = RelayDecision.Cancel;
         try
         {
+            if (Root.XamlRoot is null) throw new InvalidOperationException("The window is not ready to show the relay prompt.");
             var body = new TextBlock
             {
                 Text = UiText.Format("Relay.Body", request.MountDirectory, request.WorkingImagePath),
@@ -727,7 +733,7 @@ public sealed partial class MainWindow : Window
             prompt.PrimaryButtonClick += (_, _) => chosen = true;
             prompt.CloseButtonClick += (_, _) => chosen = true;
             prompt.Closing += (_, args) => { if (!chosen && !dismissing) args.Cancel = true; };
-            using var registration = token.Register(() => DispatcherQueue.TryEnqueue(() =>
+            using var registration = token.Register(() => uiQueue.TryEnqueue(() =>
             {
                 dismissing = true;
                 answer = RelayDecision.Cancel;
@@ -1488,7 +1494,9 @@ public sealed partial class MainWindow : Window
         if (taskbar is null) return;
         var percent = BuildBar.Value;
         var state = TaskbarProgressModel.StateFor(false, cancelRequested, BuildBar.IsIndeterminate);
-        taskbar.Apply(percent, state, TaskbarProgressModel.Describe(CurrentStage.Text, percent));
+        // An indeterminate bar is waiting rather than progressing, so the last percentage would be a lie.
+        var text = BuildBar.IsIndeterminate ? CurrentStage.Text : TaskbarProgressModel.Describe(CurrentStage.Text, percent);
+        taskbar.Apply(percent, state, text);
     }
 
     // Before a build starts the button carries the wizard itself: the welcome page is the zero point and each of the
