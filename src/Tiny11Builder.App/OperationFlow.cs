@@ -301,7 +301,7 @@ internal static class StageSummary
         var done = stages.Count(IsDone);
         var failed = stages.Count(stage => stage.Operations.Any(o => o.State == BuildOperationState.Failed));
         var cancelled = stages.Any(stage => stage.Operations.Any(o => o.State == BuildOperationState.Cancelled));
-        var text = done == stages.Length ? UiText.Format("Progress.AllStages", stages.Length) : UiText.Format("Progress.StagesDone", done, stages.Length);
+        var text = done == stages.Count ? UiText.Format("Progress.AllStages", stages.Count) : UiText.Format("Progress.StagesDone", done, stages.Count);
         return failed > 0 ? UiText.Format("Progress.StagesFailed", text, failed) : cancelled ? text + UiText.Get("Progress.CancelledSuffix") : text;
     }
 }

@@ -29,10 +29,11 @@ public static class BuildProgressText
         "Inventory" or "Integrate updates" or "Custom servicing" or "Remove apps" or "Optional features" or ".NET 3.5" or
             "Windows settings" or "Component cleanup" or "Remove packages" or "Advanced payloads" or "Core pruning" or
             "Redundant data" => 2,
-        "Commit" or "Setup image" or ResumeCheckStage => 3,
-        "Compress" => 4,
-        "Create ISO" => 5,
-        "Verify output" => 6,
+        "Relay" => 3,
+        "Commit" or "Setup image" or ResumeCheckStage => 4,
+        "Compress" => 5,
+        "Create ISO" => 6,
+        "Verify output" => 7,
         _ => -1
     };
 
@@ -44,8 +45,8 @@ public static class BuildProgressText
         "Integrate updates" => (25, 28),
         ".NET 3.5" => (61, 63), "Windows settings" => (63, 65), "Component cleanup" => (53, 59),
         "Remove packages" => (59, 61),
-        "Advanced payloads" => (65, 68), "Core pruning" => (68, 72), "Redundant data" => (71, 72), "Commit" => (72, 77),
-        ResumeCheckStage => (72, 77),
+        "Advanced payloads" => (65, 68), "Core pruning" => (68, 72), "Redundant data" => (71, 72), "Relay" => (72, 73), "Commit" => (73, 77),
+        ResumeCheckStage => (73, 77),
         "Setup image" => (77, 80), "Compress" => (80, 93), "Create ISO" => (93, 98),
         "Verify output" => (98, 100), _ => (0, 0)
     };

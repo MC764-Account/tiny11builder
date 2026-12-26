@@ -712,26 +712,84 @@ public sealed partial class MainWindow : Window
         try
         {
             if (Root.XamlRoot is null) throw new InvalidOperationException("The window is not ready to show the relay prompt.");
-            var body = new TextBlock
+            var console = request.Console;
+            var state = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock
             {
                 Text = UiText.Format("Relay.Body", request.MountDirectory, request.WorkingImagePath),
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true
-            };
+            });
+            content.Children.Add(state);
+            var mounted = true;
+            var armed = false;
+            var busy = false;
+            var unmountedHere = false;
+            var chosen = false;
+            var dismissing = false;
+            void Show(string key, params object[] values) =>
+                state.Text = values.Length == 0 ? UiText.Get(key) : UiText.Format(key, values);
             var prompt = new ContentDialog
             {
                 XamlRoot = Root.XamlRoot, RequestedTheme = DialogTheme(),
-                Title = UiText.Get("Relay.Title"), Content = body,
+                Title = UiText.Get("Relay.Title"), Content = content,
                 PrimaryButtonText = UiText.Get("Relay.Continue"),
-                CloseButtonText = UiText.Get("Relay.CancelBuild"),
-                DefaultButton = ContentDialogButton.Primary,
-                CloseButtonStyle = (Style)Application.Current.Resources["CriticalButtonStyle"]
+                SecondaryButtonText = UiText.Get("Relay.Unmount"),
+                DefaultButton = ContentDialogButton.Primary
             };
-            // Nothing but the two buttons may close it. A cancel sent from elsewhere dismisses it explicitly.
-            var chosen = false;
-            var dismissing = false;
+            Show("Relay.StateMounted");
+            // The second button never closes the prompt: it only takes the image down or puts it back. The mount is
+            // inspected again when the user continues, so nothing here is trusted as the final word on it.
+            prompt.SecondaryButtonClick += async (_, args) =>
+            {
+                args.Cancel = true;
+                if (busy || chosen || console is null) return;
+                if (mounted && !armed)
+                {
+                    // Taking the image down throws away whatever the other tool has not saved, so it asks twice.
+                    armed = true;
+                    prompt.SecondaryButtonText = UiText.Get("Relay.UnmountArmed");
+                    Show("Relay.UnmountConfirm");
+                    return;
+                }
+                busy = true;
+                prompt.IsPrimaryButtonEnabled = false;
+                prompt.IsSecondaryButtonEnabled = false;
+                try
+                {
+                    if (mounted)
+                    {
+                        Show("Relay.Unmounting");
+                        await console.UnmountAsync(commit: false, CancellationToken.None);
+                        mounted = false;
+                        unmountedHere = true;
+                        prompt.SecondaryButtonText = UiText.Get("Relay.Mount");
+                        Show("Relay.StateUnmounted");
+                    }
+                    else
+                    {
+                        Show("Relay.Mounting");
+                        await console.MountAsync(CancellationToken.None);
+                        mounted = true;
+                        prompt.SecondaryButtonText = UiText.Get("Relay.Unmount");
+                        Show("Relay.StateMounted");
+                    }
+                }
+                catch (Exception error)
+                {
+                    Show("Relay.MountFailed", error.Message);
+                }
+                finally
+                {
+                    armed = false;
+                    busy = false;
+                    prompt.IsPrimaryButtonEnabled = true;
+                    prompt.IsSecondaryButtonEnabled = true;
+                }
+            };
             prompt.PrimaryButtonClick += (_, _) => chosen = true;
-            prompt.CloseButtonClick += (_, _) => chosen = true;
+            // Nothing but the two buttons may close it. A cancel sent from elsewhere dismisses it explicitly.
             prompt.Closing += (_, args) => { if (!chosen && !dismissing) args.Cancel = true; };
             using var registration = token.Register(() => uiQueue.TryEnqueue(() =>
             {
@@ -742,7 +800,8 @@ public sealed partial class MainWindow : Window
             }));
             UpdateNavigation();
             var choice = await prompt.ShowAsync();
-            answer = choice == ContentDialogResult.Primary ? RelayDecision.Continue : RelayDecision.Cancel;
+            answer = choice != ContentDialogResult.Primary ? RelayDecision.Cancel
+                : unmountedHere && !mounted ? RelayDecision.ContinueUnmounted : RelayDecision.Continue;
         }
         catch (Exception error)
         {
@@ -1109,7 +1168,7 @@ public sealed partial class MainWindow : Window
         else if (stoppedRun is { } stopped)
             BuildHeading.Text = UiText.Format(stoppedWasCancelled ? "Build.CancelledHeading" : "Build.StoppedHeading",
                 UiText.FromEnglish(stopped == OperationKind.Resume ? "Resume" : "Build"));
-        if (!completed && activePhase >= 0) OverallStep.Text = UiText.Format("Progress.StageCount", activePhase + 1, board.Stages.Length);
+        if (!completed && activePhase >= 0) OverallStep.Text = UiText.Format("Progress.StageCount", activePhase + 1, board.Stages.Count);
         try { new LanguagePreference(languagePreference).Write(Path.Combine(dataDirectory, "ui-language.json")); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { ShowNotice(UiText.Get("Language.NotSaved"), ErrorText.Reason(error), InfoBarSeverity.Warning); }
@@ -1382,6 +1441,7 @@ public sealed partial class MainWindow : Window
             CurrentMessage.Text = UiText.FromEnglish("Preparing image tools…");
             await EnsureToolsAsync(token);
             recipe = CreateRecipe();
+            board.Configure(recipe.RelayAfterChanges);
             BeginBuildRun("Building");
             var reporter = BuildProgressReporter();
             var built = await Task.Run(() => engine.BuildAsync(recipe, reporter, token), token);
@@ -1575,7 +1635,7 @@ public sealed partial class MainWindow : Window
                 var overall = start + (end - start) * stage.Fraction(p);
                 OverallBar.Value = Math.Max(OverallBar.Value, overall);
                 BuildPercent.Text = $"{OverallBar.Value:0}%";
-                OverallStep.Text = UiText.Format("Progress.StageCount", phase + 1, board.Stages.Length);
+                OverallStep.Text = UiText.Format("Progress.StageCount", phase + 1, board.Stages.Count);
                 BuildGlyph.Glyph = stage.Glyph;
             }
             var line = p.Detail ?? (p.State is null ? null : p.Message);
@@ -1991,6 +2051,7 @@ public sealed partial class MainWindow : Window
             await EnsureToolsAsync(token);
             recipe = recipe with { DismPath = servicingTool, OscdimgPath = isoTool };
             new BuildHost().ValidateTools(recipe);
+            board.Configure(recipe.RelayAfterChanges);
             BeginBuildRun("Resuming");
             var reporter = BuildProgressReporter();
             var built = await Task.Run(() => engine.ResumeAsync(candidate.JobFile, recipe, reporter, token), token);

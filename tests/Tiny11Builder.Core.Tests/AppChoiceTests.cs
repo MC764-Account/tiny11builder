@@ -15,6 +15,7 @@ public sealed class AppChoiceTests
     private static async Task<Run> RunAsync(BuildFixture fixture, BuildRecipe recipe, CancellationToken token = default)
     {
         var board = new BuildStageBoard();
+        board.Configure(recipe.RelayAfterChanges);
         var events = new List<BuildProgress>();
         var progress = new ImmediateProgress<BuildProgress>(p => { events.Add(p); board.Apply(p); });
         try
@@ -197,6 +198,35 @@ public sealed class AppChoiceTests
     }
 
     [Fact]
+    public void The_relay_row_appears_only_while_the_relay_switch_is_on()
+    {
+        var board = new BuildStageBoard();
+        Assert.Equal(7, board.Stages.Count);
+        Assert.Equal("Updates and removals", board.Stages[2].Title);
+        Assert.Equal("Commit image", board.Stages[3].Title);
+        // Without the row the engine's own numbering shifts: its fourth stage is still the third row.
+        Assert.Equal(3, board.Apply(new("Commit", "Commit", OperationId: "stage:Commit", State: BuildOperationState.Running)));
+        Assert.Equal(-1, board.Apply(new("Relay", "Relay", OperationId: "stage:Relay", State: BuildOperationState.Running)));
+        Assert.Equal("0 of 7 stages done", StageSummary.Describe(board));
+
+        board.Reset();
+        board.Configure(true);
+        Assert.Equal(8, board.Stages.Count);
+        Assert.Equal("Relay", board.Stages[3].Title);
+        Assert.Equal("Commit image", board.Stages[4].Title);
+        Assert.Equal(3, board.Apply(new("Relay", "Wait for the other tool", OperationId: "relay:wait", State: BuildOperationState.Running)));
+        Assert.Single(board.Stages[3].Operations);
+        Assert.StartsWith("In progress", board.Stages[3].Status);
+        Assert.Equal(4, board.Apply(new("Commit", "Commit", OperationId: "stage:Commit", State: BuildOperationState.Running)));
+        Assert.Equal("0 of 8 stages done", StageSummary.Describe(board));
+
+        // A run without the relay puts the board back to seven rows, and the relay row keeps no leftovers.
+        board.Configure(false);
+        Assert.Equal(7, board.Stages.Count);
+        Assert.Equal("Commit image", board.Stages[3].Title);
+    }
+
+    [Fact]
     public void A_resumed_run_marks_the_phases_it_never_planned_as_done_earlier()
     {
         var board = new BuildStageBoard();
@@ -230,6 +260,7 @@ public sealed class AppChoiceTests
         Assert.Null(candidate.Problem);
         fixture.Runner.FailIso = false;
         var board = new BuildStageBoard();
+        board.Configure(candidate.Recipe!.RelayAfterChanges);
         var events = new List<BuildProgress>();
         var built = await fixture.Engine.ResumeAsync(candidate.JobFile, candidate.Recipe!,
             new ImmediateProgress<BuildProgress>(p => { events.Add(p); board.Apply(p); board.MarkEarlierPhasesDone(); }), CancellationToken.None);

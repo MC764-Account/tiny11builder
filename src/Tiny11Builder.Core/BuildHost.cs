@@ -3,10 +3,15 @@ using System.Runtime.Versioning;
 namespace Tiny11Builder.Core;
 
 /// <summary>What a paused build offers an external tool: the mounted image, and the WIM it was mounted from.</summary>
-public sealed record RelayRequest(string MountDirectory, string WorkingImagePath, string JobDirectory);
+/// <param name="Console">The mount maintenance the prompt drives. Null when a host has no user interface.</param>
+public sealed record RelayRequest(string MountDirectory, string WorkingImagePath, string JobDirectory,
+    RelayConsole? Console = null);
 
-/// <summary>Whether the user finished the hand-off or stopped the build at the relay point.</summary>
-public enum RelayDecision { Continue, Cancel }
+/// <summary>
+/// Whether the user finished the hand-off or stopped the build at the relay point. <see cref="ContinueUnmounted"/>
+/// means the prompt took the image down itself, so an unmounted image is what the user asked for.
+/// </summary>
+public enum RelayDecision { Continue, ContinueUnmounted, Cancel }
 
 public interface IBuildHost
 {

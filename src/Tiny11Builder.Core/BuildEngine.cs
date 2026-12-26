@@ -510,6 +510,9 @@ public sealed partial class BuildEngine
                 // so another tool (an image editor, an offline registry load) works on the very files just produced.
                 Stage("Relay", "Saving the changes and keeping the image mounted for another tool.");
                 await dism.RunAsync(token, "/Commit-Wim", $"/MountDir:{mount}").ConfigureAwait(false);
+                var relay = new RelayConsole(dism, mount, workingWim, job.Directory, Log);
+                // The state the image is saved in, so a later unmount can be told apart from a rewrite by another tool.
+                await relay.RecordAsync(token).ConfigureAwait(false);
                 var relayNote = Path.Combine(job.Directory, "relay.txt");
                 Log($"Relay: changes saved, image still mounted at {mount}. Working image: {workingWim}.");
                 try
@@ -518,18 +521,41 @@ public sealed partial class BuildEngine
                         $"{Environment.NewLine}Saved with DISM /Commit-Wim. Finish in your other tool, then continue the build.");
                 }
                 catch (Exception note) { session.Warn($"The relay note could not be written: {note.Message}"); }
-                await tracking.RunAsync("relay:wait", "Relay", "Wait for the other tool to finish with the mounted image",
-                    async () =>
+                const int maxRounds = 2;
+                for (var round = 1; ; round++)
+                {
+                    var decision = RelayDecision.Cancel;
+                    await tracking.RunAsync(round == 1 ? "relay:wait" : $"relay:wait:{round}", "Relay",
+                        round == 1 ? "Wait for the other tool to finish with the mounted image"
+                            : "Wait for the other tool again with the image mounted back",
+                        async () =>
+                        {
+                            decision = await host.RelayAsync(new RelayRequest(mount, workingWim, job.Directory, relay), token)
+                                .ConfigureAwait(false);
+                        }).ConfigureAwait(false);
+                    if (decision == RelayDecision.Cancel)
+                        throw new OperationCanceledException(
+                            "The relay was cancelled before the image was compressed. The working files are kept.");
+                    // Nothing here trusts what the prompt saw: the mount is inspected again, and an image that lost the
+                    // other tool's work is mounted back so the relay starts over instead of compressing a discarded run.
+                    if (!await relay.SettleAsync(decision == RelayDecision.ContinueUnmounted, token).ConfigureAwait(false))
                     {
-                        if (await host.RelayAsync(new RelayRequest(mount, workingWim, job.Directory), token).ConfigureAwait(false)
-                            == RelayDecision.Cancel)
-                            throw new OperationCanceledException(
-                                "The relay was cancelled before the image was compressed. The working files are kept.");
-                    }).ConfigureAwait(false);
+                        session.Mounted = false;
+                        break;
+                    }
+                    session.Mounted = true;
+                    if (round >= maxRounds)
+                    {
+                        session.Warn("The image came back from the relay without new changes again, so the build continues with it as it is saved.");
+                        break;
+                    }
+                    Log("Relay: the image lost the other tool's work, so it was mounted again and the relay starts over.");
+                }
                 Log("Relay complete: re-reading the mount and committing everything the other tool changed.");
             }
             Stage("Commit", "Committing the modified working image.");
-            await dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{mount}", "/Commit", "/CheckIntegrity").ConfigureAwait(false);
+            if (session.Mounted)
+                await dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{mount}", "/Commit", "/CheckIntegrity").ConfigureAwait(false);
             session.Mounted = false;
             if (recipe.UpdatePackages.Length > 0)
             {

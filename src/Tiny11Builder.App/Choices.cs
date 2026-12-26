@@ -69,22 +69,59 @@ public sealed class InventoryChoice(ImageInventoryItem item) : ObservableChoice
 // (BuildProgressText.Phase) and mirrors them as grouped, counted operation rows.
 public sealed class BuildStageBoard
 {
-    public BuildStageChoice[] Stages { get; } =
+    // Every stage the pipeline can have, in engine order. The relay stage only exists when the relay switch is on,
+    // so it is the one row the board adds or drops when a run starts.
+    private readonly BuildStageChoice[] all =
     [
         new("Prepare media", "\uE8B7"), new("Export and mount", "\uE7C5"), new("Updates and removals", "\uE74D"),
+        new("Relay", "\uE769"),
         new("Commit image", "\uE74E"), new("Compress image", "\uE8B9"), new("Create ISO", "\uE958"), new("Verify output", "\uE73E")
     ];
 
-    // Returns the phase the event belongs to, or -1 when it is not a displayed operation.
+    private bool relay = true;
+
+    public BuildStageBoard() => Configure(false);
+
+    // The rows the panel shows. The collection itself never changes, so the bound ItemsControl keeps working while
+    // the relay row is added or removed.
+    public ObservableCollection<BuildStageChoice> Stages { get; } = [];
+
+    /// <summary>Shows the relay stage only when the run actually has one, so a build without it still reads "x of 7".</summary>
+    public void Configure(bool includeRelay)
+    {
+        if (relay == includeRelay) return;
+        relay = includeRelay;
+        Stages.Clear();
+        foreach (var stage in all)
+        {
+            if (!includeRelay && ReferenceEquals(stage, all[3])) continue;
+            Stages.Add(stage);
+        }
+    }
+
+    // Returns the visible phase the event belongs to, or -1 when it is not a displayed operation. The engine numbers
+    // its stages with the relay included, so a board without it shifts everything after that point down one row.
     public int Apply(BuildProgress progress)
     {
-        var phase = BuildProgressText.Phase(progress.Stage);
+        var phase = Visible(BuildProgressText.Phase(progress.Stage));
         if (phase >= 0 && progress.OperationId is not null) Stages[phase].Apply(progress);
         return phase;
     }
 
-    public void RefreshLanguage() { foreach (var stage in Stages) stage.RefreshLanguage(); }
-    public void Reset() { foreach (var stage in Stages) stage.Reset(); }
+    private int Visible(int phase) => phase switch
+    {
+        < 0 => -1,
+        3 when !relay => -1,
+        >= 4 when !relay => phase - 1,
+        _ => phase
+    };
+
+    public void RefreshLanguage() { foreach (var stage in all) stage.RefreshLanguage(); }
+
+    // Every stage is reset, including one that is hidden right now: a later run that switches the relay on must not
+    // inherit a finished relay row from the run before it.
+    public void Reset() { foreach (var stage in all) stage.Reset(); }
+
     public void Stop(bool cancelled) { foreach (var stage in Stages) stage.Stop(cancelled); }
     public void Complete() { foreach (var stage in Stages) stage.Complete(); }
 
@@ -92,7 +129,9 @@ public sealed class BuildStageBoard
     // stage, were finished before the saved checkpoint, so they read as done instead of staying "Waiting".
     public void MarkEarlierPhasesDone()
     {
-        var last = Array.FindLastIndex(Stages, stage => stage.Operations.Count > 0);
+        var last = -1;
+        for (var index = 0; index < Stages.Count; index++)
+            if (Stages[index].Operations.Count > 0) last = index;
         for (var index = 0; index < last; index++) Stages[index].MarkDoneEarlier();
     }
 }

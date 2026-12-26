@@ -125,6 +125,7 @@ public sealed class BuildEngineTests
         Assert.Equal(RelayDecision.Continue, host.Decision);
         Assert.Equal(1, host.Calls);
         Assert.Equal(Path.Combine(result.WorkDirectory, "mount"), host.LastRequest!.MountDirectory);
+        Assert.NotNull(host.LastRequest.Console);
         Assert.True(host.NoteExisted);
         var save = fixture.Runner.Calls.FindIndex(c => c.Contains("/Commit-Wim"));
         var commit = fixture.Runner.Calls.FindIndex(c => c.Contains("/Unmount-Image") && c.Contains("/Commit"));
